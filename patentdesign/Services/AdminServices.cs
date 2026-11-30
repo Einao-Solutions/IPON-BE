@@ -784,5 +784,112 @@ namespace patentdesign.Services
                 _ => null
             };
         }
+
+        public async Task<Filling> AdminCreateFile(CreateFileDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.FileId))
+            {
+                _log.LogWarning("Cannot create a file without a FileId");
+                throw new ArgumentException("FileId is required", nameof(dto));
+            }
+
+            try
+            {
+                var existingFile = await _fillingCollection.Find(f => f.FileId == dto.FileId).FirstOrDefaultAsync();
+                if (existingFile != null)
+                {
+                    _log.LogWarning("File already exists for FileId: {FileId}", dto.FileId);
+                    throw new ArgumentException("File already exists");
+                }
+
+                if (dto.ApplicationHistory != null)
+                {
+                    foreach (var application in dto.ApplicationHistory)
+                    {
+                        application.OldValue = NormalizeHistoryPayload(application.OldValue);
+                        application.NewValue = NormalizeHistoryPayload(application.NewValue);
+                    }
+                }
+
+                var newFiling = new Filling
+                {
+                    FileId = dto.FileId,
+                    LastRequestDate = dto.LastRequestDate,
+                    CreatorAccount = dto.CreatorAccount,
+                    FileStatus = dto.FileStatus,
+                    DateCreated = dto.DateCreated,
+                    Type = dto.Type,
+                    FilingCountry = dto.FilingCountry,
+                    FileOrigin = dto.FileOrigin,
+                    TitleOfInvention = dto.TitleOfInvention,
+                    PatentAbstract = dto.PatentAbstract,
+                    Correspondence = dto.Correspondence,
+                    LastRequest = dto.LastRequest,
+                    applicants = dto.applicants,
+                    PatentApplicationType = dto.PatentApplicationType,
+                    Revisions = dto.Revisions,
+                    PatentType = dto.PatentType,
+                    PatentBaseTypes = dto.PatentBaseTypes,
+                    Inventors = dto.Inventors,
+                    PriorityInfo = dto.PriorityInfo,
+                    FirstPriorityInfo = dto.FirstPriorityInfo,
+                    DesignType = dto.DesignType,
+                    TitleOfDesign = dto.TitleOfDesign,
+                    StatementOfNovelty = dto.StatementOfNovelty,
+                    DesignCreators = dto.DesignCreators,
+                    Attachments = dto.Attachments,
+                    FieldStatus = dto.FieldStatus,
+                    ApplicationHistory = new List<ApplicationInfo>
+                    {
+                        new ApplicationInfo
+                        {
+                            id = Guid.NewGuid().ToString(),
+                            ApplicationDate = dto.FilingDate ?? dto.DateCreated,
+                            ApplicationType = FormApplicationTypes.NewApplication,
+                            CurrentStatus = dto.FileStatus
+                        }
+                    },
+                    TitleOfTradeMark = dto.TitleOfTradeMark,
+                    TrademarkClass = dto.TrademarkClass,
+                    TrademarkClassDescription = dto.TrademarkClassDescription,
+                    AdditionalDescription = dto.AdditionalDescription,
+                    TrademarkLogo = dto.TrademarkLogo,
+                    TrademarkType = dto.TrademarkType,
+                    TrademarkDisclaimer = dto.TrademarkDisclaimer,
+                    TrademarkSpecification = dto.TrademarkSpecification,
+                    RtmNumber = dto.RtmNumber,
+                    Comment = dto.Comment,
+                    Registered_Users = dto.Registered_Users,
+                    RegisteredUsers = dto.RegisteredUsers,
+                    Assignees = dto.Assignees,
+                    PostRegApplications = dto.PostRegApplications,
+                    ClericalUpdates = dto.ClericalUpdates,
+                    MigratedPCTNo = dto.MigratedPCTNo,
+                    FilingDate = dto.FilingDate,
+                    Appeals = dto.Appeals,
+                    PublicationDate = dto.PublicationDate,
+                    PublicationReason = dto.PublicationReason,
+                    PublicationRequestDate = dto.PublicationRequestDate,
+                    WithdrawalDate = dto.WithdrawalDate,
+                    WithdrawalRequestDate = dto.WithdrawalRequestDate,
+                    WithdrawalReason = dto.WithdrawalReason,
+                    Oppositions = dto.Oppositions,
+                    ExpiryDate = dto.ExpiryDate,
+                    IsExpired = dto.IsExpired,
+                    IsDueForRenewal = dto.IsDueForRenewal,
+                    IsRenewalEligible = dto.IsRenewalEligible,
+                    RenewalEligibleEndDate = dto.RenewalEligibleEndDate,
+                    Tickets = dto.Tickets
+                };
+                await _fillingCollection.InsertOneAsync(newFiling);
+                _log.LogInformation("New file created successfully for FileId: {FileId}", dto.FileId);
+                return newFiling;
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Error creating new file for FileId: {FileId}", dto.FileId);
+                throw;
+            }
+        }
     }
 }
