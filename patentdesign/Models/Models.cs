@@ -1323,6 +1323,7 @@ public record Receipt
     public string? Category { get; set; }
     public PaymentTypes? payType { get; set; }
     public string? Amount { get; set; }
+    public string? RenewalSequence { get; set; }
 }
 
 
