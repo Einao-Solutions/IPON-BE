@@ -58,6 +58,23 @@ namespace patentdesign.Tests.Services
         }
 
         [Fact]
+        public async Task Controller_ReturnsForbidden_WhenTechUsesAvsMode()
+        {
+            var controller = new AdminController(null!)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { User = Principal("Tech") }
+                }
+            };
+            var dto = new UpdateApplicationHistoryDto { ReferenceNumber = "AVS-1", ApplicationId = "a1" };
+
+            var result = await controller.UpdateApplicationHistory(dto);
+            var status = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(StatusCodes.Status403Forbidden, status.StatusCode);
+        }
+
+        [Fact]
         public void Dto_ExpiryDateIsOptional()
         {
             var dto = JsonSerializer.Deserialize<UpdateApplicationHistoryDto>(
