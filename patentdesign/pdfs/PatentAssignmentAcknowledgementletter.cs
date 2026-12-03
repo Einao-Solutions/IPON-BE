@@ -13,13 +13,18 @@ namespace patentdesign.pdfs
         private readonly Filling model;
         private readonly string url;
         private readonly Receipt receipt;
+        private readonly AssignmentType? assignment;
 
-        public PatentAssignmentAcknowledgementletter(Filling model, string url, Receipt receipt)
+        public PatentAssignmentAcknowledgementletter(Filling model, string url, Receipt receipt, AssignmentType? assignment = null)
         {
             this.model = model;
             this.url = url;
             this.receipt = receipt;
+            this.assignment = assignment;
         }
+
+        private static string Pick(params string?[] values) =>
+            values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "N/A";
 
         public void Compose(IDocumentContainer container)
         {
@@ -100,17 +105,17 @@ namespace patentdesign.pdfs
                 // -------------------------------------------------------
                 // ASSIGNOR INFORMATION (from old assignor fields)
                 // -------------------------------------------------------
-                if (assignmentRecordal != null)
+                if (assignmentRecordal != null || assignment != null)
                 {
                     TwoColumnSection(col, "ASSIGNOR INFORMATION", new[]
                     {
-                        ("Name:",        F(assignmentRecordal.OldAssignorName)),
-                        ("Email:",       F(assignmentRecordal.OldAssignorEmail)),
-                        ("Phone:",       F(assignmentRecordal.OldAssignorPhone)),
-                        ("State:",       F(assignmentRecordal.OldAssignorState)),
-                        ("City:",        F(assignmentRecordal.OldAssignorCity)),
-                        ("Address:",     F(assignmentRecordal.OldAssignorAddress)),
-                        ("Nationality:", F(assignmentRecordal.OldAssignorNationality))
+                        ("Name:",        Pick(assignment?.assignorName, assignmentRecordal?.OldAssignorName)),
+                        ("Email:",       Pick(assignment?.assignorEmail, assignmentRecordal?.OldAssignorEmail)),
+                        ("Phone:",       Pick(assignment?.assignorPhone, assignmentRecordal?.OldAssignorPhone)),
+                        ("State:",       F(assignmentRecordal?.OldAssignorState)),
+                        ("City:",        F(assignmentRecordal?.OldAssignorCity)),
+                        ("Address:",     Pick(assignment?.assignorAddress, assignmentRecordal?.OldAssignorAddress)),
+                        ("Nationality:", Pick(assignment?.assignorNationality, assignment?.assignorCountry, assignmentRecordal?.OldAssignorNationality))
                     });
 
                     // ---------------------------------------------------
@@ -118,13 +123,13 @@ namespace patentdesign.pdfs
                     // ---------------------------------------------------
                     TwoColumnSection(col, "ASSIGNEE INFORMATION", new[]
                     {
-                        ("Name:",        F(assignmentRecordal.Name)),
-                        ("Email:",       F(assignmentRecordal.Email)),
-                        ("Phone:",       F(assignmentRecordal.Phone)),
-                        ("State:",       F(assignmentRecordal.State)),
-                        ("City:",        F(assignmentRecordal.City)),
-                        ("Address:",     F(assignmentRecordal.Address)),
-                        ("Nationality:", F(assignmentRecordal.Nationality))
+                        ("Name:",        Pick(assignment?.assigneeName, assignmentRecordal?.Name)),
+                        ("Email:",       Pick(assignment?.assigneeEmail, assignmentRecordal?.Email)),
+                        ("Phone:",       Pick(assignment?.assigneePhone, assignmentRecordal?.Phone)),
+                        ("State:",       F(assignmentRecordal?.State)),
+                        ("City:",        F(assignmentRecordal?.City)),
+                        ("Address:",     Pick(assignment?.assigneeAddress, assignmentRecordal?.Address)),
+                        ("Nationality:", Pick(assignment?.assigneeNationality, assignment?.assigneeCountry, assignmentRecordal?.Nationality))
                     });
                 }
                 else
