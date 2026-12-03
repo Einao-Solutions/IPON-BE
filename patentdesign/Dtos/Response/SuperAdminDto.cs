@@ -101,6 +101,12 @@ public class UpdateApplicationHistoryDto
     public ApplicationStatuses? CurrentStatus { get; set; }
     public string? PaymentId { get; set; }
     public string? CertificatePaymentId { get; set; }
+    /// <summary>Optional. Only applied when present (trademark registration/renewal entries).</summary>
+    public DateTime? ExpiryDate { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? UserId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? UserName { get; set; }
 }
 
 public class AnnouncementMailDto

@@ -275,7 +275,29 @@ namespace patentdesign.Services
                     updates.Add(Builders<Filling>.Update
                         .Set("ApplicationHistory.$.CertificatePaymentId", dto.CertificatePaymentId));
 
-                // 4. Cascade updates if first application
+                var existingApplication = file.ApplicationHistory[applicationIndex];
+                var oldExpiryDate = existingApplication.ExpiryDate;
+                DateOnly? newExpiryDate = null;
+                if (dto.ExpiryDate.HasValue)
+                {
+                    var expiryError = ExpiryDateRules.Validate(
+                        file.Type,
+                        dto.ApplicationType ?? existingApplication.ApplicationType,
+                        dto.ApplicationDate ?? existingApplication.ApplicationDate,
+                        dto.ExpiryDate);
+                    if (expiryError != null)
+                        throw new ArgumentException(expiryError);
+
+                    var candidate = DateOnly.FromDateTime(dto.ExpiryDate.Value);
+                    if (candidate != oldExpiryDate)
+                    {
+                        newExpiryDate = candidate;
+                        updates.Add(Builders<Filling>.Update
+                            .Set("ApplicationHistory.$.ExpiryDate", candidate));
+                    }
+                }
+
+                // 4. Cascade
                 if (isFirstApplication)
                 {
                     if (dto.CurrentStatus.HasValue)
@@ -324,6 +346,18 @@ namespace patentdesign.Services
                 if (updatedApplication == null)
                 {
                     throw new Exception("Updated application history entry not found");
+                }
+
+                if (newExpiryDate.HasValue)
+                {
+                    var userName = dto.UserName;
+                    if (string.IsNullOrWhiteSpace(userName) && !string.IsNullOrWhiteSpace(dto.UserId))
+                    {
+                        var admin = await _userCollection.Find(u => u.Id == dto.UserId).FirstOrDefaultAsync();
+                        if (admin != null) userName = $"{admin.FirstName} {admin.LastName}".Trim();
+                    }
+                    await _fileUpdateHistoryCollection.InsertOneAsync(ExpiryDateRules.BuildAudit(
+                        updatedFile, dto.ApplicationId, oldExpiryDate, newExpiryDate.Value, dto.UserId, userName));
                 }
 
                 _log.LogInformation("Application history updated for FileId: {FileId}, ApplicationId: {ApplicationId}. ModifiedCount: {ModifiedCount}", dto.FileNumber, dto.ApplicationId, result.ModifiedCount);

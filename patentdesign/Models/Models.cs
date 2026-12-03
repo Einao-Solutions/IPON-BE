@@ -617,6 +617,8 @@ public record ApplicationInfo
     public FormApplicationTypes ApplicationType { get; set; }
     [JsonPropertyName("currentStatus")]
     public ApplicationStatuses CurrentStatus { get; set; }
+    [JsonPropertyName("expiryDate")]
+    [JsonConverter(typeof(patentdesign.Utils.IsoDateOnlyJsonConverter))]
     public DateOnly? ExpiryDate { get; set; }
     [JsonPropertyName("paymentId")]
     public string? PaymentId { get; set; }
@@ -1416,7 +1418,12 @@ public class FileUpdateHistory
     public string Title { get; set; }
     public FileTypes FileType { get; set; }
     public string UpdateType { get; set; } // "File Info", "Payment ID"
-   
+    public string? ApplicationId { get; set; }
+    public string? Field { get; set; }
+    public string? OldValue { get; set; }
+    public string? NewValue { get; set; }
+    public string? AdminId { get; set; }
+
     public string AdminName { get; set; }
     public DateTime DateUpdated { get; set; } = DateTime.UtcNow;
 }
