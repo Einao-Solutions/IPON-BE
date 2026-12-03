@@ -297,6 +297,7 @@ public record Filling
     public List<ClericalUpdate>? ClericalUpdates { get; set; } = [];
     public string? MigratedPCTNo { get; set; } = null;
     public DateTime? FilingDate { get; set; }
+    [BsonElement("Appeals")]
     public List<Appeal>? Appeals = [];
     public DateTime? PublicationDate { get; set; }
     public string? PublicationReason { get; set; }

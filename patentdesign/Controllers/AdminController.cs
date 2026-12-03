@@ -13,6 +13,22 @@ namespace patentdesign.Controllers
     [Route("api/admin")]
     public class AdminController(AdminServices adminServices) : ControllerBase
     {
+        /// <summary>Creates a filing with a server-generated database ID.</summary>
+        [Authorize(Roles = "SuperAdmin")]
+        [HttpPost("CreateFile")]
+        public async Task<IActionResult> CreateFile([FromBody] CreateFileDto dto)
+        {
+            try
+            {
+                var file = await adminServices.AdminCreateFile(dto);
+                return Ok(new { success = true, data = file, message = "File created successfully" });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
         [HttpPost("ChangeStatus")]
         public async Task<IActionResult> ChangeApplicationStatus([FromBody] StatusChangeDto statusChangeDto)
         {
