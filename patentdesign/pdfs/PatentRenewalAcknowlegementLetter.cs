@@ -90,6 +90,7 @@ namespace patentdesign
                     ("Payment ID:",       F(receipt.rrr)),
                     ("File number:",      F(model.FileId)),
                     ("Fee title:",        F(receipt.PaymentFor)),
+                    ("Renewal count:",    F(receipt.RenewalSequence)),
                 });
 
                 //========================================================================
