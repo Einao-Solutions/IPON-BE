@@ -106,12 +106,12 @@ namespace patentdesign.Tests.Services
         }
 
         [Fact]
-        public void UpdateEndpoint_RequiresSuperAdminRole()
+        public void UpdateEndpoint_RequiresSuperAdminOrTechRole()
         {
             var method = typeof(AdminController).GetMethod(nameof(AdminController.UpdateApplicationHistory))!;
             var attr = method.GetCustomAttribute<AuthorizeAttribute>();
             Assert.NotNull(attr);
-            Assert.Equal("SuperAdmin", attr!.Roles);
+            Assert.Equal("SuperAdmin,Tech", attr!.Roles);
         }
     }
 }

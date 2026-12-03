@@ -11705,6 +11705,7 @@ case FormApplicationTypes.Merger:
             NormalizeOwnershipHistory(filling);
             NormalizeAssignmentHistory(filling);
             NormalizeRecordalHistory(filling);
+            ExpiryDateRules.FillMissingTrademarkExpiry(filling);
 
             var designs = filling.Attachments?
                      .Where(a => a.name == "designs")

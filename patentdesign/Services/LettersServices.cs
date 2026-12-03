@@ -3355,7 +3355,7 @@ public class LettersServices
 
         var bytes = new DesignAssignmentAcknowledgement(file,
             $"https://portal.iponigeria.com/qr?fileId={file.FileId}",
-            receipt).GeneratePdf();
+            receipt, app.Assignment).GeneratePdf();
         return ReturnDocument(bytes);
     }
 
@@ -3466,7 +3466,7 @@ public class LettersServices
             Category = file.Type.ToString()
         };
 
-        var bytes = new PatentAssignmentAcknowledgementletter(file, "uri", receipt).GeneratePdf();
+        var bytes = new PatentAssignmentAcknowledgementletter(file, "uri", receipt, app.Assignment).GeneratePdf();
         return ReturnDocument(bytes);
     }
 

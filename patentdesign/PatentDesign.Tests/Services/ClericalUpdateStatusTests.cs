@@ -120,7 +120,7 @@ public class ClericalUpdateStatusTests
             files.Setup(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<Filling>>(),
                     It.IsAny<UpdateDefinition<Filling>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
                 .Callback<FilterDefinition<Filling>, UpdateDefinition<Filling>, UpdateOptions, CancellationToken>((_, update, _, _) =>
-                    Update = update.Render(BsonSerializer.LookupSerializer<Filling>(), BsonSerializer.SerializerRegistry))
+                    Update = update.Render(BsonSerializer.LookupSerializer<Filling>(), BsonSerializer.SerializerRegistry).AsBsonDocument)
                 .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
             var users = new Mock<IMongoCollection<AppUser>>();
             users.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<AppUser>>(),
