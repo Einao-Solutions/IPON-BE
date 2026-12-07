@@ -1852,6 +1852,7 @@ public record IpoNgMarkInformations
     public string? AttorneyAddress { get; set; }
     public string? AttorneyEmail { get; set; }
     public string? AttorneyCountry { get; set; }
+    [BsonSerializer(typeof(patentdesign.Utils.MixedStringSerializer))]
     public string? NBAnumber { get; set; }
 }
 public class IpoNgApplication
