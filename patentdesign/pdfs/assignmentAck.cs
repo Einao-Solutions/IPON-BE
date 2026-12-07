@@ -102,7 +102,10 @@ namespace Tfunctions.pdfs
 
                     var app = model.PostRegApplications?.FirstOrDefault(a => a.Id == applicationId);
                     var regUser = model.Assignees?.FirstOrDefault(r => r.Id == applicationId);
-                    var assignment = history?.Assignment;
+                    var assignment = history?.Assignment
+                                     ?? model.ApplicationHistory?
+                                         .Where(h => h.ApplicationType == FormApplicationTypes.Assignment && h.Assignment != null)
+                                         .LastOrDefault()?.Assignment;
                     var applicant = model.applicants[0];
 
                     static string Pick(params string?[] values) =>
@@ -111,7 +114,13 @@ namespace Tfunctions.pdfs
                     var assignorName = Pick(assignment?.assignorName, applicant?.Name);
                     var assignorEmail = Pick(assignment?.assignorEmail, applicant?.Email);
                     var assignorPhone = Pick(assignment?.assignorPhone, applicant?.Phone);
-                    var assignorNationality = Pick(assignment?.assignorNationality, assignment?.assignorCountry, applicant?.country);
+                    static string? Edited(string? a, string? b, string? original) =>
+                        new[] { a, b }.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v) &&
+                            !string.Equals(v.Trim(), original?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                    var assignorNationality = Pick(
+                        Edited(assignment?.assignorNationality, assignment?.assignorCountry, applicant?.country),
+                        assignment?.assignorNationality, assignment?.assignorCountry, applicant?.country);
                     var assignorAddress = Pick(assignment?.assignorAddress, applicant?.Address);
                     var assigneeName = Pick(assignment?.assigneeName, regUser?.Name);
                     var assigneeEmail = Pick(assignment?.assigneeEmail, regUser?.Email);
