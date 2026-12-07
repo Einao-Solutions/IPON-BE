@@ -2089,7 +2089,8 @@ public class LettersServices
             PaymentFor = file.Type == FileTypes.Patent ? "Patent Renewal" : "Trademark Renewal",
             payType = PaymentTypes.Update,
             FileId = file.FileId,
-            Date = paymentResponse?.paymentDate ?? "-"
+            Date = paymentResponse?.paymentDate ?? "-",
+            RenewalSequence = GetRenewalSequence(file, appId)
         };
 
         byte[] data;
@@ -2110,6 +2111,23 @@ public class LettersServices
             throw new NotSupportedException("Renewal receipt not supported for this file type.");
         }
         return ReturnDocument(data);
+    }
+
+    private static string GetRenewalSequence(Filling file, string applicationId)
+    {
+        var renewals = file.ApplicationHistory?
+            .Where(a => a.ApplicationType == FormApplicationTypes.LicenseRenewal)
+            .OrderBy(a => a.ApplicationDate)
+            .ToList();
+        var index = renewals?.FindIndex(a => a.id == applicationId) ?? -1;
+        if (index < 0)
+            return "N/A";
+
+        var number = index + 1;
+        var suffix = (number % 100) is 11 or 12 or 13
+            ? "th"
+            : (number % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+        return $"{number}{suffix} Renewal";
     }
 
     public async Task<Dictionary<string, object>> RenewalAcknowledgment(Filling file, string applicationId, DateTime paydate)
@@ -2133,7 +2151,8 @@ public class LettersServices
             PaymentFor = file.Type == FileTypes.Patent ? "Patent Renewal" : "Trademark Renewal",
             payType = PaymentTypes.Update,
             FileId = file.FileId,
-            Date = paymentResponse?.paymentDate ?? "-"
+            Date = paymentResponse?.paymentDate ?? "-",
+            RenewalSequence = GetRenewalSequence(file, applicationId)
         };
 
         byte[] data;
@@ -3336,7 +3355,7 @@ public class LettersServices
 
         var bytes = new DesignAssignmentAcknowledgement(file,
             $"https://portal.iponigeria.com/qr?fileId={file.FileId}",
-            receipt).GeneratePdf();
+            receipt, app.Assignment).GeneratePdf();
         return ReturnDocument(bytes);
     }
 
@@ -3447,7 +3466,7 @@ public class LettersServices
             Category = file.Type.ToString()
         };
 
-        var bytes = new PatentAssignmentAcknowledgementletter(file, "uri", receipt).GeneratePdf();
+        var bytes = new PatentAssignmentAcknowledgementletter(file, "uri", receipt, app.Assignment).GeneratePdf();
         return ReturnDocument(bytes);
     }
 

@@ -11190,7 +11190,12 @@ case FormApplicationTypes.Merger:
                 clerical.DateTreated = DateTime.UtcNow;
                 app.CurrentStatus = ApplicationStatuses.AutoApproved;
 
-                if (isTrademark && (file.FileStatus == ApplicationStatuses.AwaitingExaminer || file.FileStatus == ApplicationStatuses.Re_conduct))
+                if (file.FileStatus == ApplicationStatuses.Re_conduct)
+                {
+                    file.ApplicationHistory[0].CurrentStatus = ApplicationStatuses.AwaitingExaminer;
+                    updates.Add(Builders<Filling>.Update.Set(f => f.FileStatus, ApplicationStatuses.AwaitingExaminer));
+                }
+                else if (isTrademark && file.FileStatus == ApplicationStatuses.AwaitingExaminer)
                 {
                     file.ApplicationHistory[0].CurrentStatus = ApplicationStatuses.AwaitingSearch;
                     updates.Add(Builders<Filling>.Update.Set(f => f.FileStatus, ApplicationStatuses.AwaitingSearch));
@@ -11700,6 +11705,7 @@ case FormApplicationTypes.Merger:
             NormalizeOwnershipHistory(filling);
             NormalizeAssignmentHistory(filling);
             NormalizeRecordalHistory(filling);
+            ExpiryDateRules.FillMissingTrademarkExpiry(filling);
 
             var designs = filling.Attachments?
                      .Where(a => a.name == "designs")

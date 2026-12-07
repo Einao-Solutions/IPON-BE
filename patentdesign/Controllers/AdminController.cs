@@ -109,6 +109,14 @@ namespace patentdesign.Controllers
         [HttpPatch("ApplicationHistory")]
         public async Task<IActionResult> UpdateApplicationHistory([FromBody] UpdateApplicationHistoryDto dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.FileNumber) && !User.IsInRole("SuperAdmin"))
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = "Only SuperAdmin can update Availability Search records" });
+
+            if (dto.ExpiryDate.HasValue && !patentdesign.Utils.ExpiryDateRules.CanEditExpiryDate(User))
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = "You are not allowed to change the expiry date" });
+
+            dto.UserId = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            dto.UserName = User?.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
             try
             {
                 var updated = await adminServices.UpdateApplicationHistory(dto);
