@@ -162,6 +162,8 @@ namespace patentdesign
                     // Trademark Information Section
                     column.Item().Table(table =>
                     {
+                        var specification = model.AdditionalDescription ?? model.TrademarkClassDescription;
+
                         table.ColumnsDefinition(columns =>
                         {
                             columns.RelativeColumn();
@@ -222,9 +224,6 @@ namespace patentdesign
                         table.Cell().ColumnSpan(2).Element(Block).Column(c =>
                         {
                             c.Item().Text("Trademark Specification:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            var specification = model.AdditionalDescription ??
-                                model.TrademarkSpecification
-                                ?? model?.TrademarkClassDescription;
                             c.Item().Text(specification).FontSize(12).FontFamily(Fonts.TimesNewRoman).Justify();
                         });
                     });
