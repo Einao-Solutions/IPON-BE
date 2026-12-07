@@ -162,7 +162,9 @@ namespace patentdesign
                     // Trademark Information Section
                     column.Item().Table(table =>
                     {
-                        var specification = model.AdditionalDescription ?? model.TrademarkClassDescription;
+                        var specification = !string.IsNullOrWhiteSpace(model.AdditionalDescription) ? model.AdditionalDescription
+                            : !string.IsNullOrWhiteSpace(model.TrademarkSpecification) ? model.TrademarkSpecification
+                            : model.TrademarkClassDescription;
 
                         table.ColumnsDefinition(columns =>
                         {
