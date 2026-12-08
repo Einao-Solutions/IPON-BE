@@ -954,14 +954,19 @@ if (string.IsNullOrWhiteSpace(searchTerm))
         }
 
         [HttpPost("UpdateAssignmentHistory")]
-        public async Task<IActionResult> UpdateAssignmentHistory([FromBody] UpdateAssignmentHistoryDto dto)
+        public async Task<IActionResult> UpdateAssignmentHistory([FromForm] UpdateAssignmentHistoryDto dto)
         {
             var res = await fileService.UpdateAssignmentHistoryEntry(dto);
-            if (!res)
+            if (res == null)
             {
                 return NotFound(new { success = false, message = "File or assignment history entry not found." });
             }
-            return Ok(new { success = true });
+            return Ok(new
+            {
+                success = true,
+                assignmentDeedUrl = res.assignmentDeedUrl,
+                authorizationLetterUrl = res.authorizationLetterUrl
+            });
         }
 
         [HttpPost("DenyRecordal")]
