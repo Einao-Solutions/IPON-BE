@@ -48,6 +48,17 @@ In other environments all settings must come from real environment variables.
 - **PDF** – QuestPDF (Community licence) with the bundled `assets/Certificate.otf` font.
 - **Mongo serialization** – enums persisted as strings; a permissive `ObjectSerializer`
   is registered so dynamic `object?` fields round-trip correctly.
+
+### Payment timestamps and filing dates
+
+Remita payment timestamps without an offset are interpreted as `Africa/Lagos` local time
+and stored as UTC instants in MongoDB. Explicit offsets are respected. Date-only provider
+values retain their calendar day at midnight UTC because no payment time is available.
+New filing and renewal expiry dates use the payment's Lagos calendar day. A paid new
+application's `ApplicationDate` and `FilingDate` are set to the payment instant; the
+original submission remains in its status history. Clients and documents should convert
+UTC instants to `Africa/Lagos` before displaying a local date or time. Existing records
+are not changed by this behavior and require a separately verified migration.
 - **Errors** – `AddProblemDetails()`; failures return RFC 7807 problem responses.
 - **Background services** – `NotificationJob` and `OppositionDeadlineService` hosted services.
   A one-off `BackfillOppositionCreatorIds()` runs at startup and only logs a warning on failure.

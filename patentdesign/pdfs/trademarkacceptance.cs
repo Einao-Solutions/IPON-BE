@@ -75,7 +75,7 @@ namespace patentdesign
                     column.Item().Height(10);
                     column.Item().AlignCenter().Text("TRADEMARK ACCEPTANCE LETTER").FontColor(Colors.Green.Darken3).FontFamily(Fonts.TimesNewRoman).FontSize(16).ExtraBold();
                     column.Item().Height(25);
-                    var date = model.FilingDate ?? model.DateCreated;
+                    var date = patentdesign.Utils.AppTime.LagosDate(model.FilingDate ?? model.DateCreated);
                     var exDate = model?.ApplicationHistory?[0].StatusHistory
                         .FirstOrDefault(a => a.afterStatus == ApplicationStatuses.Publication);
                     bool isRejected = model?.ApplicationHistory?[0].StatusHistory?.Any(s => s.afterStatus == ApplicationStatuses.Rejected) ?? false;

@@ -67,7 +67,7 @@ public class NewTrademarkAppReceipt(Filling model, string appId):IDocument
                         table.Cell().ColumnSpan(2).Element(HeaderElement).Text("PAYMENT INFORMATION").FontFamily(Fonts.TimesNewRoman).FontSize(14).Bold();
                         table.Cell().Element(Block).Column(c => {
                             c.Item().Text("Filing Date:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(app?.ApplicationDate.ToString("dd MMMM, yyyy")).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(app == null ? null : patentdesign.Utils.AppTime.LagosDate(app.ApplicationDate).ToString("dd MMMM, yyyy")).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c => {
                             c.Item().Text("Payment rrr:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();

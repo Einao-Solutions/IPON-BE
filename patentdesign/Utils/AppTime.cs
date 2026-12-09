@@ -12,6 +12,9 @@ public static class AppTime
 
     public static DateTime LagosNow => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, LagosZone);
 
+    public static DateOnly LagosDate(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, LagosZone));
+
     /// <summary>
     /// Parses an external date string into a UTC DateTime.
     /// - Strings with an explicit offset/Z are converted to UTC.
@@ -27,24 +30,32 @@ public static class AppTime
         }
 
         var text = value.Trim();
+        var hasTime = System.Text.RegularExpressions.Regex.IsMatch(text, @"\d{1,2}:\d{2}") ||
+                      System.Text.RegularExpressions.Regex.IsMatch(text, @"\b\d{1,2}\s*(AM|PM)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         var hasOffset = text.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
-                        System.Text.RegularExpressions.Regex.IsMatch(text, @"T.*[+-]\d{2}:?\d{2}$");
+                        (hasTime && System.Text.RegularExpressions.Regex.IsMatch(text, @"[+-]\d{2}:?\d{2}$"));
 
-        if (hasOffset && DateTimeOffset.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out var dto))
+        if (hasOffset)
         {
+            if (!DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto) &&
+                !DateTimeOffset.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out dto))
+            {
+                return false;
+            }
+
             result = dto.UtcDateTime;
             return true;
         }
 
-        if (!DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out var parsed) &&
-            !DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
+        if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) &&
+            !DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out parsed))
         {
             return false;
         }
 
-        result = parsed.TimeOfDay == TimeSpan.Zero
-            ? DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc)
-            : TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified), LagosZone);
+        result = hasTime
+            ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified), LagosZone)
+            : DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc);
         return true;
     }
 

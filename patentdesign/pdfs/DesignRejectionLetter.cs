@@ -64,7 +64,7 @@ namespace Tfunctions.pdfs
 
                 TwoColumnSection(col, "FILE INFORMATION", new[]
                 {
-                    ("Filing date:", F(filingDate)),
+                    ("Filing date:", patentdesign.Utils.AppTime.LagosDate(filingDate).ToString("dd MMMM, yyyy")),
                     ("File number:", F(model.FileId)),
                     ("Rejection Date:", F(rejectionDate)),
                     ("Payment ID:", F(paymentId))

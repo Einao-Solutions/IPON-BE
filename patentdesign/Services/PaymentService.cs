@@ -248,7 +248,7 @@ public class PaymentService
             var response = new RemitaResponseClass
             {
                 payerEmail = payx.PayerEmail,
-                paymentDate = (payx.PaymentDate)?.ToString("dd MMMM, yyyy"),
+                paymentDate = payx.PaymentDate?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 payerName = payx.PayerName,
                 payerPhoneNumber = payx.PayerPhone,
                 status = "00",

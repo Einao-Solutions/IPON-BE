@@ -94,7 +94,7 @@ namespace patentdesign
                     {
                         var date = model.FilingDate;
                         var paymentDateText = date.HasValue
-                            ? date.Value.ToString("dd MMMM, yyyy")
+                            ? patentdesign.Utils.AppTime.LagosDate(date.Value).ToString("dd MMMM, yyyy")
                             : "-";
                         table.ColumnsDefinition(columns =>
                         {
