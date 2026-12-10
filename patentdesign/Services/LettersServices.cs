@@ -1866,12 +1866,14 @@ public class LettersServices
                         var imgBytes = await DownloadAttachmentBytesAsync(url, fileData.FileId);
                         if (imgBytes?.Length > 0)
                         {
+                            // Ensure QuestPDF can decode the bytes; otherwise GeneratePdf throws "Cannot decode the provided image."
+                            QuestPDF.Infrastructure.Image.FromBinaryData(imgBytes);
                             images.Add(imgBytes);
                         }
                     }
                     catch (Exception)
                     {
-                        // Skip invalid image URLs so the letter can still be generated.
+                        // Skip invalid or undecodable images so the letter can still be generated.
                     }
                 }
             }
