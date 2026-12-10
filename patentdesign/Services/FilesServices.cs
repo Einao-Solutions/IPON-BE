@@ -9909,6 +9909,15 @@ case FormApplicationTypes.Merger:
         }
         try
         {
+            static string? Pick(string? typed, string? fallback) => string.IsNullOrWhiteSpace(typed) ? fallback : typed.Trim();
+            var assignorName        = Pick(assignmentApp.AssignorName, applicant?.Name);
+            var assignorEmail       = Pick(assignmentApp.AssignorEmail, applicant?.Email);
+            var assignorPhone       = Pick(assignmentApp.AssignorPhone, applicant?.Phone);
+            var assignorAddress     = Pick(assignmentApp.AssignorAddress, applicant?.Address);
+            var assignorNationality = Pick(assignmentApp.AssignorNationality, applicant?.country);
+            var assignorCountry     = assignorNationality;
+            var assigneeCountry     = assignmentApp.AssigneeNationality;
+
             // Create ApplicationInfo for ApplicationHistory
             var assignmentHistory = new ApplicationInfo
             {
@@ -9918,7 +9927,31 @@ case FormApplicationTypes.Merger:
                 ApplicationDate = DateTime.UtcNow,
                 PaymentId = assignmentApp.rrr,
                 FieldToChange = "Assignment Application",
-                NewValue = "",
+                OldValue = new Dictionary<string, object?>
+                {
+                    ["name"] = assignorName, ["email"] = assignorEmail, ["phone"] = assignorPhone,
+                    ["nationality"] = assignorNationality, ["address"] = assignorAddress, ["country"] = assignorCountry,
+                    ["assignorName"] = assignorName, ["assignorEmail"] = assignorEmail, ["assignorPhone"] = assignorPhone,
+                    ["assignorNationality"] = assignorNationality, ["assignorAddress"] = assignorAddress, ["assignorCountry"] = assignorCountry,
+                },
+                NewValue = new Dictionary<string, object?>
+                {
+                    ["name"] = assignmentApp.AssigneeName, ["email"] = assignmentApp.AssigneeEmail, ["phone"] = assignmentApp.AssigneePhone,
+                    ["nationality"] = assignmentApp.AssigneeNationality, ["address"] = assignmentApp.AssigneeAddress, ["country"] = assigneeCountry,
+                    ["assigneeName"] = assignmentApp.AssigneeName, ["assigneeEmail"] = assignmentApp.AssigneeEmail, ["assigneePhone"] = assignmentApp.AssigneePhone,
+                    ["assigneeNationality"] = assignmentApp.AssigneeNationality, ["assigneeAddress"] = assignmentApp.AssigneeAddress, ["assigneeCountry"] = assigneeCountry,
+                    ["dateOfAssignment"] = DateTime.UtcNow.ToString("o"),
+                },
+                Assignment = new AssignmentType
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    assignorName = assignorName ?? "", assignorEmail = assignorEmail ?? "", assignorPhone = assignorPhone ?? "",
+                    assignorNationality = assignorNationality ?? "", assignorAddress = assignorAddress ?? "", assignorCountry = assignorCountry ?? "",
+                    assigneeName = assignmentApp.AssigneeName ?? "", assigneeEmail = assignmentApp.AssigneeEmail ?? "", assigneePhone = assignmentApp.AssigneePhone ?? "",
+                    assigneeNationality = assignmentApp.AssigneeNationality ?? "", assigneeAddress = assignmentApp.AssigneeAddress ?? "", assigneeCountry = assigneeCountry ?? "",
+                    assignmentDeedUrl = assignDeedUrl, deedOfAgreementUrl = assignDeedUrl, authorizationLetterUrl = authLetterUrl,
+                    dateOfAssignment = DateTime.UtcNow,
+                },
                 StatusHistory = new List<ApplicationHistory>
                 {
                     new ApplicationHistory
@@ -9936,15 +9969,15 @@ case FormApplicationTypes.Merger:
             var newAssignee = new Assignee
             {
                 Name = assignmentApp.AssigneeName,
-                AssignorName = applicant.Name,
+                AssignorName = assignorName,
                 Email = assignmentApp.AssigneeEmail,
-                AssignorEmail = applicant.Email,
+                AssignorEmail = assignorEmail,
                 Phone = assignmentApp.AssigneePhone,
-                AssignorPhone = applicant.Phone,
+                AssignorPhone = assignorPhone,
                 Address = assignmentApp.AssigneeAddress,
-                AssignorAddress = applicant.Address,
+                AssignorAddress = assignorAddress,
                 Nationality = assignmentApp.AssigneeNationality,
-                AssignorNationality = applicant.country,
+                AssignorNationality = assignorNationality,
                 FileId = file.FileId,
                 isApproved = false,
                 Id = assignmentHistory.id,
@@ -9963,13 +9996,13 @@ case FormApplicationTypes.Merger:
                 documentUrl = assignDeedUrl,
                 document2Url = authLetterUrl,
                 FilingDate = patentdesign.Utils.AppTime.LagosNow.ToString(),
-                OldName = assignmentApp.AssignorName,
+                OldName = assignorName,
                 Name = assignmentApp.AssigneeName,
-                OldEmail = assignmentApp.AssignorEmail,
+                OldEmail = assignorEmail,
                 Email = assignmentApp.AssigneeEmail,
-                OldPhone = assignmentApp.AssignorPhone,
+                OldPhone = assignorPhone,
                 Phone = assignmentApp.AssigneePhone,
-                OldAddress = assignmentApp.AssignorAddress,
+                OldAddress = assignorAddress,
                 Address = assignmentApp.AssigneeAddress,
                 DateTreated = "",
 
@@ -11198,7 +11231,12 @@ case FormApplicationTypes.Merger:
                 clerical.DateTreated = DateTime.UtcNow;
                 app.CurrentStatus = ApplicationStatuses.AutoApproved;
 
-                if (isTrademark && (file.FileStatus == ApplicationStatuses.AwaitingExaminer || file.FileStatus == ApplicationStatuses.Re_conduct))
+                if (file.FileStatus == ApplicationStatuses.Re_conduct)
+                {
+                    file.ApplicationHistory[0].CurrentStatus = ApplicationStatuses.AwaitingExaminer;
+                    updates.Add(Builders<Filling>.Update.Set(f => f.FileStatus, ApplicationStatuses.AwaitingExaminer));
+                }
+                else if (isTrademark && file.FileStatus == ApplicationStatuses.AwaitingExaminer)
                 {
                     file.ApplicationHistory[0].CurrentStatus = ApplicationStatuses.AwaitingSearch;
                     updates.Add(Builders<Filling>.Update.Set(f => f.FileStatus, ApplicationStatuses.AwaitingSearch));
@@ -11599,10 +11637,10 @@ case FormApplicationTypes.Merger:
 
     // Persists SuperAdmin edits to the Assignor/Assignee details of an existing
     // Assignment (applicationType 5) application history entry.
-    public async Task<bool> UpdateAssignmentHistoryEntry(UpdateAssignmentHistoryDto dto)
+    public async Task<AssignmentType?> UpdateAssignmentHistoryEntry(UpdateAssignmentHistoryDto dto)
     {
         if (dto == null || string.IsNullOrWhiteSpace(dto.FileNumber) || string.IsNullOrWhiteSpace(dto.ApplicationId))
-            return false;
+            return null;
 
         try
         {
@@ -11612,10 +11650,10 @@ case FormApplicationTypes.Merger:
             );
 
             var file = await _fillingCollection.Find(filter).FirstOrDefaultAsync();
-            if (file?.ApplicationHistory == null) return false;
+            if (file?.ApplicationHistory == null) return null;
 
             var entry = file.ApplicationHistory.FirstOrDefault(h => h.id == dto.ApplicationId);
-            if (entry == null) return false;
+            if (entry == null) return null;
 
             // Only overwrite a value when the admin actually supplied one (non-null); this keeps
             // any existing data intact for fields the admin left untouched.
@@ -11623,6 +11661,29 @@ case FormApplicationTypes.Merger:
                 incoming ?? existing ?? string.Empty;
 
             var existing = entry.Assignment;
+
+            dto.AssignorNationality ??= dto.AssignorCountry;
+            dto.AssignorCountry ??= dto.AssignorNationality;
+            dto.AssigneeNationality ??= dto.AssigneeCountry;
+            dto.AssigneeCountry ??= dto.AssigneeNationality;
+
+            async Task<string?> UploadPdf(IFormFile? formFile)
+            {
+                if (formFile == null) return null;
+                using var ms = new MemoryStream();
+                await formFile.CopyToAsync(ms);
+                var links = await UploadAttachment(new List<TT>() { new TT()
+                {
+                    contentType = "application/pdf",
+                    data = ms.ToArray(),
+                    fileName = "sample" + ".pdf",
+                    Name = "",
+                } });
+                return links[0];
+            }
+
+            var newDeedUrl = await UploadPdf(dto.AssignmentDeed);
+            var newAuthLetterUrl = await UploadPdf(dto.AuthorizationLetter);
 
             entry.Assignment = new AssignmentType
             {
@@ -11639,9 +11700,9 @@ case FormApplicationTypes.Merger:
                 assigneeNationality    = Coalesce(dto.AssigneeNationality, existing?.assigneeNationality),
                 assigneeAddress        = Coalesce(dto.AssigneeAddress, existing?.assigneeAddress),
                 assigneeCountry        = Coalesce(dto.AssigneeCountry, existing?.assigneeCountry),
-                authorizationLetterUrl = existing?.authorizationLetterUrl ?? string.Empty,
-                deedOfAgreementUrl     = existing?.deedOfAgreementUrl ?? string.Empty,
-                assignmentDeedUrl      = existing?.assignmentDeedUrl,
+                authorizationLetterUrl = newAuthLetterUrl ?? existing?.authorizationLetterUrl ?? string.Empty,
+                deedOfAgreementUrl     = newDeedUrl ?? existing?.deedOfAgreementUrl ?? string.Empty,
+                assignmentDeedUrl      = newDeedUrl ?? existing?.assignmentDeedUrl,
                 dateOfAssignment       = existing?.dateOfAssignment ?? default,
                 receiptUrl             = existing?.receiptUrl,
                 acceptanceUrl          = existing?.acceptanceUrl,
@@ -11652,34 +11713,73 @@ case FormApplicationTypes.Merger:
 
             // Keep the legacy oldValue/newValue fallbacks in sync so any consumer that reads them
             // (including the SuperAdmin form's fallback path) sees the same edited values.
-            var oldDict = entry.OldValue as IDictionary<string, object?> ?? new Dictionary<string, object?>();
+            var oldDict = CoerceOwnershipValue(entry.OldValue) as IDictionary<string, object?> ?? new Dictionary<string, object?>();
             oldDict["name"]        = entry.Assignment.assignorName;
             oldDict["email"]       = entry.Assignment.assignorEmail;
             oldDict["phone"]       = entry.Assignment.assignorPhone;
             oldDict["nationality"] = entry.Assignment.assignorNationality;
             oldDict["address"]     = entry.Assignment.assignorAddress;
             oldDict["country"]     = entry.Assignment.assignorCountry;
+            oldDict["assignorName"]        = entry.Assignment.assignorName;
+            oldDict["assignorEmail"]       = entry.Assignment.assignorEmail;
+            oldDict["assignorPhone"]       = entry.Assignment.assignorPhone;
+            oldDict["assignorNationality"] = entry.Assignment.assignorNationality;
+            oldDict["assignorAddress"]     = entry.Assignment.assignorAddress;
+            oldDict["assignorCountry"]     = entry.Assignment.assignorCountry;
             entry.OldValue = oldDict;
 
-            var newDict = entry.NewValue as IDictionary<string, object?> ?? new Dictionary<string, object?>();
+            var newDict = CoerceOwnershipValue(entry.NewValue) as IDictionary<string, object?> ?? new Dictionary<string, object?>();
             newDict["assigneeName"]        = entry.Assignment.assigneeName;
             newDict["assigneeEmail"]       = entry.Assignment.assigneeEmail;
             newDict["assigneePhone"]       = entry.Assignment.assigneePhone;
             newDict["assigneeNationality"] = entry.Assignment.assigneeNationality;
             newDict["assigneeAddress"]     = entry.Assignment.assigneeAddress;
             newDict["assigneeCountry"]     = entry.Assignment.assigneeCountry;
+            newDict["name"]        = entry.Assignment.assigneeName;
+            newDict["email"]       = entry.Assignment.assigneeEmail;
+            newDict["phone"]       = entry.Assignment.assigneePhone;
+            newDict["nationality"] = entry.Assignment.assigneeNationality;
+            newDict["address"]     = entry.Assignment.assigneeAddress;
+            newDict["country"]     = entry.Assignment.assigneeCountry;
+            if (newDeedUrl != null)
+            {
+                newDict["assignmentDeedUrl"]  = newDeedUrl;
+                newDict["deedOfAgreementUrl"] = newDeedUrl;
+            }
+            if (newAuthLetterUrl != null)
+                newDict["authorizationLetterUrl"] = newAuthLetterUrl;
             if (!string.IsNullOrWhiteSpace(dto.DateOfAssignment))
                 newDict["dateOfAssignment"] = dto.DateOfAssignment;
             entry.NewValue = newDict;
 
             var update = Builders<Filling>.Update.Set(f => f.ApplicationHistory, file.ApplicationHistory);
+
+            if (newDeedUrl != null || newAuthLetterUrl != null)
+            {
+                var assignee = file.Assignees?.FirstOrDefault(a => a.Id == dto.ApplicationId);
+                if (assignee != null)
+                {
+                    if (newDeedUrl != null) assignee.AssignmentDeedUrl = newDeedUrl;
+                    if (newAuthLetterUrl != null) assignee.AuthorizationLetterUrl = newAuthLetterUrl;
+                    update = update.Set(f => f.Assignees, file.Assignees);
+                }
+
+                var postReg = file.PostRegApplications?.FirstOrDefault(p => p.Id == dto.ApplicationId);
+                if (postReg != null)
+                {
+                    if (newDeedUrl != null) postReg.documentUrl = newDeedUrl;
+                    if (newAuthLetterUrl != null) postReg.document2Url = newAuthLetterUrl;
+                    update = update.Set(f => f.PostRegApplications, file.PostRegApplications);
+                }
+            }
+
             var result = await _fillingCollection.UpdateOneAsync(filter, update);
-            return result.ModifiedCount > 0 || result.MatchedCount > 0;
+            return result.MatchedCount > 0 ? entry.Assignment : null;
         }
         catch (Exception e)
         {
             _log.LogError(e, $"Error updating assignment history entry for FileNumber: {dto.FileNumber}, ApplicationId: {dto.ApplicationId}");
-            return false;
+            return null;
         }
     }
 
@@ -11708,6 +11808,7 @@ case FormApplicationTypes.Merger:
             NormalizeOwnershipHistory(filling);
             NormalizeAssignmentHistory(filling);
             NormalizeRecordalHistory(filling);
+            ExpiryDateRules.FillMissingTrademarkExpiry(filling);
 
             var designs = filling.Attachments?
                      .Where(a => a.name == "designs")

@@ -98,17 +98,43 @@ namespace Tfunctions.pdfs
                         .FontColor(Colors.Green.Darken3).FontFamily(Fonts.TimesNewRoman).FontSize(16).ExtraBold();
                     column.Item().Height(25);
 
-                    var history = model.ApplicationHistory.FirstOrDefault(a => a.id == applicationId);
+                    var history = model.ApplicationHistory?.FirstOrDefault(a => a.id == applicationId);
 
                     var app = model.PostRegApplications?.FirstOrDefault(a => a.Id == applicationId);
                     var regUser = model.Assignees?.FirstOrDefault(r => r.Id == applicationId);
+var assignment = history?.Assignment
+                 ?? model.ApplicationHistory?
+                     .Where(h => h.ApplicationType == FormApplicationTypes.Assignment && h.Assignment != null)
+                     .LastOrDefault()?.Assignment;
+var applicant = model.applicants[0];
+
+                    static string Pick(params string?[] values) =>
+                        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "N/A";
+
+                    var assignorName = Pick(assignment?.assignorName, applicant?.Name);
+                    var assignorEmail = Pick(assignment?.assignorEmail, applicant?.Email);
+                    var assignorPhone = Pick(assignment?.assignorPhone, applicant?.Phone);
+static string? Edited(string? a, string? b, string? original) =>
+    new[] { a, b }.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v) &&
+        !string.Equals(v.Trim(), original?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+var assignorNationality = Pick(
+    Edited(assignment?.assignorNationality, assignment?.assignorCountry, applicant?.country),
+    assignment?.assignorNationality, assignment?.assignorCountry, applicant?.country);
+var assignorAddress = Pick(assignment?.assignorAddress, applicant?.Address);
+                    var assigneeName = Pick(assignment?.assigneeName, regUser?.Name);
+                    var assigneeEmail = Pick(assignment?.assigneeEmail, regUser?.Email);
+                    var assigneePhone = Pick(assignment?.assigneePhone, regUser?.Phone);
+                    var assigneeNationality = Pick(assignment?.assigneeNationality, assignment?.assigneeCountry, regUser?.Nationality);
+                    var assigneeAddress = Pick(assignment?.assigneeAddress, regUser?.Address);
 
                     //Payment Information Section
                     column.Item().Table(table =>
                     {
-                        string filingDate = string.IsNullOrWhiteSpace(app.FilingDate)
-                            ? "N/A"
-                            : DateTime.Parse(app.FilingDate).ToString("dd MMMM, yyyy");
+                        string filingDate = !string.IsNullOrWhiteSpace(app?.FilingDate) &&
+                                            DateTime.TryParse(app.FilingDate, out var parsedFilingDate)
+                            ? parsedFilingDate.ToString("dd MMMM, yyyy")
+                            : "N/A";
 
                         table.ColumnsDefinition(columns =>
                         {
@@ -127,12 +153,12 @@ namespace Tfunctions.pdfs
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Payment rrr:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(app.rrr).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(app?.rrr ?? "N/A").FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("File Number:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(app.FileNumber).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(app?.FileNumber ?? model.FileId ?? "N/A").FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
@@ -154,27 +180,27 @@ namespace Tfunctions.pdfs
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Name:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Name).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assignorName).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Email:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Email).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assignorEmail).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Phone Number:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Phone).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assignorPhone).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Nationality:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].country).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assignorNationality).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().ColumnSpan(2).Element(Block).Column(c =>
                         {
                             c.Item().Text("Address:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Address).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assignorAddress).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                     });
                     // Assignee Information Section
@@ -190,27 +216,27 @@ namespace Tfunctions.pdfs
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Name:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(regUser?.Name).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assigneeName).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Email:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(regUser?.Email).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assigneeEmail).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Phone Number:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(regUser?.Phone).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assigneePhone).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {
                             c.Item().Text("Nationality:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(regUser?.Nationality).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assigneeNationality).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().ColumnSpan(2).Element(Block).Column(c =>
                         {
                             c.Item().Text("Address:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(regUser?.Address).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text(assigneeAddress).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                     });
                     // Trademark Information Section

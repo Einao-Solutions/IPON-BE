@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+
 namespace patentdesign.Dtos.Request;
 
 // Payload sent by the SuperAdmin "Update File Information" page when an admin edits
@@ -25,4 +27,8 @@ public class UpdateAssignmentHistoryDto
     public string? AssigneeCountry { get; set; }
 
     public string? DateOfAssignment { get; set; }
+
+    // Optional replacement documents (multipart/form-data).
+    public IFormFile? AssignmentDeed { get; set; }
+    public IFormFile? AuthorizationLetter { get; set; }
 }

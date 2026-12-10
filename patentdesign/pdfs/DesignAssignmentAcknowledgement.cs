@@ -12,13 +12,18 @@ namespace patentdesign.pdfs
         private readonly Filling model;
         private readonly string url;
         private readonly Receipt receipt;
+        private readonly AssignmentType? assignment;
 
-        public DesignAssignmentAcknowledgement(Filling model, string url, Receipt receipt)
+        public DesignAssignmentAcknowledgement(Filling model, string url, Receipt receipt, AssignmentType? assignment = null)
         {
             this.model = model;
             this.url = url;
             this.receipt = receipt;
+            this.assignment = assignment;
         }
+
+        private static string Pick(params string?[] values) =>
+            values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "N/A";
 
         public void Compose(IDocumentContainer container)
         {
@@ -102,28 +107,28 @@ namespace patentdesign.pdfs
                 var applicant = model.applicants?.FirstOrDefault();
                 TwoColumnSection(col, "ASSIGNOR INFORMATION", new[]
                 {
-                    ("Name:",        F(applicant?.Name)),
-                    ("Email:",       F(applicant?.Email)),
-                    ("Phone number:", F(applicant?.Phone)),
-                    ("Nationality:", F(applicant?.country)),
+                    ("Name:",        Pick(assignment?.assignorName, applicant?.Name)),
+                    ("Email:",       Pick(assignment?.assignorEmail, applicant?.Email)),
+                    ("Phone number:", Pick(assignment?.assignorPhone, applicant?.Phone)),
+                    ("Nationality:", Pick(assignment?.assignorNationality, assignment?.assignorCountry, applicant?.country)),
                 });
-                FullWidthBox(col, "Address:", F(applicant?.Address));
+                FullWidthBox(col, "Address:", Pick(assignment?.assignorAddress, applicant?.Address));
 
                 // Get assignment recordal
                 var assignmentRecordal = model.PostRegApplications?
                     .FirstOrDefault(p => p.RecordalType == "Design Assignment Recordal");
 
                 // ASSIGNEE INFORMATION (new assignee from recordal)
-                if (assignmentRecordal != null)
+                if (assignmentRecordal != null || assignment != null)
                 {
                     TwoColumnSection(col, "ASSIGNEE INFORMATION", new[]
                     {
-                        ("Name:",        F(assignmentRecordal.Name)),
-                        ("Email:",       F(assignmentRecordal.Email)),
-                        ("Phone number:", F(assignmentRecordal.Phone)),
-                        ("Nationality:", F(assignmentRecordal.Nationality)),
+                        ("Name:",        Pick(assignment?.assigneeName, assignmentRecordal?.Name)),
+                        ("Email:",       Pick(assignment?.assigneeEmail, assignmentRecordal?.Email)),
+                        ("Phone number:", Pick(assignment?.assigneePhone, assignmentRecordal?.Phone)),
+                        ("Nationality:", Pick(assignment?.assigneeNationality, assignment?.assigneeCountry, assignmentRecordal?.Nationality)),
                     });
-                    FullWidthBox(col, "Address:", F(assignmentRecordal.Address));
+                    FullWidthBox(col, "Address:", Pick(assignment?.assigneeAddress, assignmentRecordal?.Address));
                 }
                 else
                 {
