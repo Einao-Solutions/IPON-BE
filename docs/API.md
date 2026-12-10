@@ -143,6 +143,10 @@ documented in Swagger (XML comments are compiled into the OpenAPI document).
 The largest controller; it owns the application lifecycle for trademarks, patents and
 designs. Representative endpoints (see Swagger for the complete list):
 
+`UpdateApplicationStatus` accepts nullable expiry dates in `dates` as `yyyy-MM-dd`
+strings or ISO date-time strings, including the values returned in application history.
+These are calendar dates, not payment timestamps.
+
 | Area | Endpoints |
 | --- | --- |
 | CRUD | `POST api/files`, `GET api/files/{id}`, `DELETE api/files/{id}`, `POST createNew`, `POST BulkAdd`, `POST summary`, `POST GetListOfIds` |
