@@ -63,6 +63,16 @@ namespace patentdesign
         }
         void ComposeContent(IContainer container)
         {
+            if (model?.applicants == null || model.applicants.Count == 0)
+            {
+                container.PaddingVertical(5)
+                    .Column(column =>
+                    {
+                        column.Item().AlignCenter().Text("Invalid applicant data").FontSize(16).FontColor(Colors.Red.Medium);
+                    });
+                return;
+            }
+
             container
                 .PaddingVertical(5)
                 .Column(column =>
@@ -75,7 +85,7 @@ namespace patentdesign
                     column.Item().Height(10);
                     column.Item().AlignCenter().Text("TRADEMARK ACCEPTANCE LETTER").FontColor(Colors.Green.Darken3).FontFamily(Fonts.TimesNewRoman).FontSize(16).ExtraBold();
                     column.Item().Height(25);
-                    var date = model.FilingDate ?? model.DateCreated;
+                    var date = patentdesign.Utils.AppTime.LagosDate(model.FilingDate ?? model.DateCreated);
                     var exDate = model?.ApplicationHistory?[0].StatusHistory
                         .FirstOrDefault(a => a.afterStatus == ApplicationStatuses.Publication);
                     bool isRejected = model?.ApplicationHistory?[0].StatusHistory?.Any(s => s.afterStatus == ApplicationStatuses.Rejected) ?? false;
@@ -120,27 +130,30 @@ namespace patentdesign
                             columns.RelativeColumn();
                             columns.RelativeColumn();
                         });
-                        table.Cell().ColumnSpan(2).Element(HeaderElement).Text("APPLICANT INFORMATION").FontFamily(Fonts.TimesNewRoman).FontSize(14).Bold();
-                        table.Cell().Element(Block).Column(c => {
-                            c.Item().Text("Applicant Name:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Name).FontSize(12).FontFamily(Fonts.TimesNewRoman);
-                        });
-                        table.Cell().Element(Block).Column(c => {
-                            c.Item().Text("Email:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Email).FontSize(12).FontFamily(Fonts.TimesNewRoman);
-                        });
-                        table.Cell().Element(Block).Column(c => {
-                            c.Item().Text("Phone Number:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Phone).FontSize(12).FontFamily(Fonts.TimesNewRoman);
-                        });
-                        table.Cell().Element(Block).Column(c => {
-                            c.Item().Text("Nationality:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].country).FontSize(12).FontFamily(Fonts.TimesNewRoman);
-                        });
-                        table.Cell().ColumnSpan(2).Element(Block).Column(c => {
-                            c.Item().Text("Applicant Address:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(model.applicants[0].Address).FontSize(12).FontFamily(Fonts.TimesNewRoman);
-                        });
+                        table.Cell().ColumnSpan(2).Element(HeaderElement).Text("APPLICANT(S) INFORMATION").FontFamily(Fonts.TimesNewRoman).FontSize(14).Bold();
+                        foreach (var applicant in model.applicants)
+                        {
+                            table.Cell().Element(Block).Column(c => {
+                                c.Item().Text("Applicant Name:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                                c.Item().Text(applicant.Name).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            });
+                            table.Cell().Element(Block).Column(c => {
+                                c.Item().Text("Applicant Email:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                                c.Item().Text(applicant.Email).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            });
+                            table.Cell().Element(Block).Column(c => {
+                                c.Item().Text("Applicant Phone Number:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                                c.Item().Text(applicant.Phone).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            });
+                            table.Cell().Element(Block).Column(c => {
+                                c.Item().Text("Applicant Nationality:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                                c.Item().Text(applicant.country).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            });
+                            table.Cell().ColumnSpan(2).Element(Block).Column(c => {
+                                c.Item().Text("Applicant Address:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                                c.Item().Text(applicant.Address).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            });
+                        }
                     });
 
                     // Trademark Information Section

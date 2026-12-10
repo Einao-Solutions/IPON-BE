@@ -83,7 +83,7 @@ namespace patentdesign
                 // FILE INFORMATION
                 TwoColumnSection(col, "FILE INFORMATION", new[]
                 {
-                    ("Filing date:",      F(model.ApplicationHistory?.FirstOrDefault()?.ApplicationDate)),
+                    ("Filing date:",      model.ApplicationHistory?.FirstOrDefault() is { } filing ? patentdesign.Utils.AppTime.LagosDate(filing.ApplicationDate).ToString("dd MMMM, yyyy") : "N/A"),
                     ("File number:",      F(model.FileId)),
                     ("Payment date:",     "N/A"),
                     ("Payment ID:",       model.ApplicationHistory != null && model.ApplicationHistory.Count > 0 ? F(model.ApplicationHistory[0].PaymentId) : "N/A")

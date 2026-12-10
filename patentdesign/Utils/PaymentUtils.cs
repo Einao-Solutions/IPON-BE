@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Globalization;
 using Bogus.DataSets;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -627,9 +626,8 @@ public class PaymentUtils(IOptions<PaymentInfo> remitaPaymentDetails, ILogger<Pa
                 return null;
             }
 
-            result.paymentDate = FormatPaymentDate(result.paymentDate);
-
             _log.LogInformation("Successfully fetched Remita details for rrr {Rrr}", rrr);
+            _log.LogInformation("Result: {@RemitaResponseClass}", result);
             return result;
         }
         catch (JsonException ex)
@@ -699,8 +697,6 @@ public class PaymentUtils(IOptions<PaymentInfo> remitaPaymentDetails, ILogger<Pa
                 return null;
             }
 
-            result.paymentDate = FormatPaymentDate(result.paymentDate);
-
             _log.LogInformation("Successfully fetched Remita details for orderId {OrderId}", orderId);
             return result;
         }
@@ -726,33 +722,5 @@ public class PaymentUtils(IOptions<PaymentInfo> remitaPaymentDetails, ILogger<Pa
         }
     }
 
-    private static string? FormatPaymentDate(string? paymentDate)
-    {
-        if (string.IsNullOrWhiteSpace(paymentDate))
-        {
-            return paymentDate;
-        }
-
-        var inputFormats = new[]
-        {
-            "yyyy-MM-dd HH:mm:ss.F",
-            "yyyy-MM-dd HH:mm:ss",
-            "yyyy-MM-dd HH:mm:ss.fff"
-        };
-
-        if (DateTime.TryParseExact(paymentDate, inputFormats, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var parsedDate))
-        {
-            return parsedDate.ToString("dd MMMM, yyyy", CultureInfo.InvariantCulture);
-        }
-
-        if (DateTime.TryParse(paymentDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDate))
-        {
-            return parsedDate.ToString("dd MMMM, yyyy", CultureInfo.InvariantCulture);
-        }
-
-        return paymentDate;
     }
-
-}
 

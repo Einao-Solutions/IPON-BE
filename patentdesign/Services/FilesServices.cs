@@ -366,7 +366,7 @@ public class FilesServices
         }
 
         var paymentInfo = await ValidateAndGetPaymentInfo(application);
-        var paymentDate = patentdesign.Utils.AppTime.TryParseToUtc(paymentInfo.paymentDate, out var paidAt) ? paidAt : DateTime.UtcNow;
+        var paymentDate = AppTime.ParseToUtc(paymentInfo.paymentDate);
 
         application.StatusHistory ??= new List<ApplicationHistory>();
 
@@ -501,9 +501,11 @@ public class FilesServices
                 : new ApplicantPaymentResult(ApplicantPaymentOutcome.Failed, "Certificate payment update failed.");
         }
 
-        var paymentDate = patentdesign.Utils.AppTime.TryParseToUtc(verification.Payment?.paymentDate, out var paidAt)
-            ? paidAt
-            : DateTime.UtcNow;
+        if (!AppTime.TryParseToUtc(verification.Payment?.paymentDate, out var paymentDate))
+        {
+            _log.LogWarning("Payment date is missing or invalid for application {AppId} on file {FileId}", application.id, file.Id);
+            return new ApplicantPaymentResult(ApplicantPaymentOutcome.Unverifiable, "Payment date could not be verified.");
+        }
         var beforeStatus = application.CurrentStatus;
 
         await ProcessApplicationType(file, application, paymentDate, callerName, callerId);
@@ -684,7 +686,10 @@ public class FilesServices
     private async void SavePayment(RemitaResponseClass pay, PaymentTypes type, string fileId, string appId)
     {
         _log.LogDebug("Saving payment record for FileId {FileId}, AppId {AppId}, Type {PaymentType}", fileId, appId, type);
-        var paymentDate = patentdesign.Utils.AppTime.TryParseToUtc(pay.paymentDate, out var paidAt) ? paidAt : DateTime.UtcNow;
+        var hasPaymentDate = AppTime.TryParseToUtc(pay.paymentDate, out var paidAt);
+        var paymentDate = hasPaymentDate ? paidAt : DateTime.UtcNow;
+        if (!hasPaymentDate)
+            _log.LogWarning("Payment date is missing or invalid for FileId {FileId}, AppId {AppId}; recording the current time", fileId, appId);
         var fileType = await _fillingCollection
             .Find(f => f.FileId == fileId)
             .Project(f => (FileTypes?)f.Type)
@@ -857,6 +862,8 @@ case FormApplicationTypes.Merger:
         file.FileStatus = ApplicationStatuses.AwaitingSearch;
         file.FileId = await GenerateNewFileId(file);
         file.FilingDate = paymentDate;
+        application.ApplicationDate = paymentDate;
+        var filingDate = AppTime.LagosDate(paymentDate);
         _log.LogInformation("Generated new file ID {FileId} for {FileType}", file.FileId, file.Type);
         AddStatusHistory(application, ApplicationStatuses.AwaitingPayment, ApplicationStatuses.AwaitingSearch,
             paymentDate, userName, userId, "Payment Successful, awaiting search");
@@ -866,8 +873,8 @@ case FormApplicationTypes.Merger:
             switch (file.Type)
             {
                 case FileTypes.Design:
-                    application.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(5));
-                    file.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(15));
+                    application.ExpiryDate = filingDate.AddYears(5);
+                    file.ExpiryDate = filingDate.AddYears(15);
                     break;
                 case FileTypes.Patent:
                     var fPriority = file.FirstPriorityInfo.FirstOrDefault();
@@ -884,17 +891,17 @@ case FormApplicationTypes.Merger:
                         }
                         else
                         {
-                            application.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(20));
+                            application.ExpiryDate = filingDate.AddYears(20);
                         }
                     }
                     else if (file.PatentType == PatentTypes.Non_Conventional)
                     {
-                        application.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(10));
+                        application.ExpiryDate = filingDate.AddYears(10);
                     }
-                    file.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(20));
+                    file.ExpiryDate = filingDate.AddYears(20);
                     break;
                 case FileTypes.TradeMark:
-                    application.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(7));
+                    application.ExpiryDate = filingDate.AddYears(7);
                     break;
             }
         }
@@ -1016,21 +1023,22 @@ case FormApplicationTypes.Merger:
 
         application.ApplicationDate = paymentDate;
         application.CurrentStatus = isTrademark ? ApplicationStatuses.AutoApproved : ApplicationStatuses.AwaitingRenewalConfirmation;
+        var renewalDate = AppTime.LagosDate(paymentDate);
 
         switch (file.Type)
         {
             case FileTypes.TradeMark:
-                application.ExpiryDate = firstRenewal ? DateOnly.FromDateTime(paymentDate.AddYears(7)) : DateOnly.FromDateTime(paymentDate.AddYears(14));
+                application.ExpiryDate = firstRenewal ? renewalDate.AddYears(7) : renewalDate.AddYears(14);
                 //Signature for Certificate
                 var signature = await _signatures.Find(a => a.Designation == "recordalSignatory" && a.IsActive == true).FirstOrDefaultAsync();
                 application.SignatoryName = signature.Name;
                 application.SignatureId = signature.Id;
                 break;
             case FileTypes.Patent:
-                application.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(1));
+                application.ExpiryDate = renewalDate.AddYears(1);
                 break;
             case FileTypes.Design:
-                application.ExpiryDate = DateOnly.FromDateTime(paymentDate.AddYears(5));
+                application.ExpiryDate = renewalDate.AddYears(5);
                 break;
         }
 
