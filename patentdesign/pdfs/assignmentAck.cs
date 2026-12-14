@@ -152,8 +152,8 @@ var assignorAddress = Pick(assignment?.assignorAddress, applicant?.Address);
 
                         table.Cell().Element(Block).Column(c =>
                         {
-                            c.Item().Text("Payment rrr:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(app?.rrr ?? "N/A").FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text("Payment ID:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                            c.Item().Text(app?.rrr ?? history?.PaymentId ?? "N/A").FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c =>
                         {

@@ -60,6 +60,7 @@ namespace patentdesign.pdfs
                     column.Item().Table(table =>
                     {
                         var app = model.PostRegApplications?.Find(a => a.Id == appId);
+                        var history = model.ApplicationHistory.FirstOrDefault(a => a.id == appId);
                         Console.WriteLine(app);
 
                         string filingDate = DateTime.TryParse(app?.FilingDate, out var parsedDate)
@@ -76,8 +77,8 @@ namespace patentdesign.pdfs
                             c.Item().Text(filingDate).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c => {
-                            c.Item().Text("Payment rrr:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            c.Item().Text(app?.rrr).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            c.Item().Text("Payment ID:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                            c.Item().Text(app?.rrr ?? history?.PaymentId ?? "N/A" ).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
                         table.Cell().Element(Block).Column(c => {
                             c.Item().Text("File Number:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
