@@ -38,8 +38,12 @@ namespace patentdesign.Services
         //private string attachmentBaseUrl = "http://localhost:5044";
 
 
-        public AdminServices(IMongoDatabase db, IOptions<PatentDesignDBSettings> patentDesignDbSettings, PaymentUtils remitaPaymentUtils, ILogger<AdminServices> log, PaymentService paymentService, EmailServices emailServices)
+        private readonly PostRegistrationAuditService? _postRegistrationAudit;
+
+        public AdminServices(IMongoDatabase db, IOptions<PatentDesignDBSettings> patentDesignDbSettings, PaymentUtils remitaPaymentUtils, ILogger<AdminServices> log, PaymentService paymentService, EmailServices emailServices,
+            PostRegistrationAuditService? postRegistrationAudit = null)
         {
+            _postRegistrationAudit = postRegistrationAudit;
             var s = patentDesignDbSettings.Value;
             _fillingCollection = db.GetCollection<Filling>(s.FilesCollectionName);
             _countersCollection = db.GetCollection<Counters>(s.CountersCollectionName);
@@ -347,6 +351,10 @@ namespace patentdesign.Services
                 {
                     throw new Exception("Updated application history entry not found");
                 }
+
+                if (dto.CurrentStatus.HasValue && dto.CurrentStatus.Value != existingApplication.CurrentStatus && _postRegistrationAudit != null)
+                    await _postRegistrationAudit.RecordAsync(updatedFile, updatedApplication,
+                        existingApplication.CurrentStatus, dto.CurrentStatus.Value);
 
                 if (newExpiryDate.HasValue)
                 {

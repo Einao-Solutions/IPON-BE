@@ -156,6 +156,12 @@ public class UsersController(UsersService usersService, RoleManagementService ro
     public async Task<IActionResult> GetRoleAssignmentHistory([FromQuery] RoleHistoryQuery query) =>
         Ok(await roleManagementService.GetHistory(query, HttpContext.RequestAborted));
 
+    [HttpGet("post-registration-activity")]
+    [Authorize(Roles = "SuperAdmin")]
+    public async Task<IActionResult> GetPostRegistrationActivity([FromQuery] PostRegistrationActivityQuery query,
+        [FromServices] PostRegistrationAuditService auditService) =>
+        Ok(await auditService.GetActivity(query, HttpContext.RequestAborted));
+
     [HttpPost("GetAllUsers")]
     public async Task<IActionResult> GetAllUsers([FromBody] GetUsersDto request)
     {

@@ -89,6 +89,7 @@ namespace patentdesign.pdfs
                     ("Payment ID:", F(receipt.rrr)),
                     ("File number:", F(model.FileId)),
                     ("Fee title:", F(receipt.PaymentFor)),
+                    ("Renewal count:", patentdesign.Utils.RenewalHelper.GetRenewalSequence(model, appId)),
                 });
 
                 TwoColumnSection(col, "RENEWAL INFORMATION", new[]

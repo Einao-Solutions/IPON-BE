@@ -42,8 +42,11 @@ public class OppositionService
     // private string attachmentBaseUrl = "http://localhost:5044";
     private IMongoDatabase db;
     private IMongoDatabase pdDb;
-    public OppositionService(IOptions<PatentDesignDBSettings> patentDesignDbSettings, PaymentUtils remitaPaymentUtils, FilesServices fileServices, EmailServices emailServices, ILogger<OppositionService> log, PaymentService paymentServices, NotificationServices notificationServices)
+    private readonly PostRegistrationAuditService? _postRegistrationAudit;
+    public OppositionService(IOptions<PatentDesignDBSettings> patentDesignDbSettings, PaymentUtils remitaPaymentUtils, FilesServices fileServices, EmailServices emailServices, ILogger<OppositionService> log, PaymentService paymentServices, NotificationServices notificationServices,
+        PostRegistrationAuditService? postRegistrationAudit = null)
     {
+        _postRegistrationAudit = postRegistrationAudit;
         _remitaPaymentUtils = remitaPaymentUtils;
         _fileServices = fileServices;
         _emailServices = emailServices;
@@ -2760,6 +2763,9 @@ public class OppositionService
 
             if (result.ModifiedCount == 0)
                 return (false, "No changes were applied to the file");
+
+            if (_postRegistrationAudit != null)
+                await _postRegistrationAudit.RecordAsync(file, app, previousStatus, ApplicationStatuses.Approved, dto.reason);
 
             _log.LogInformation($"Trademark amendment {dto.appId} approved for file {dto.fileId}");
 

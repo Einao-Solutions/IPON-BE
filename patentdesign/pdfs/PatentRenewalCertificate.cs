@@ -150,6 +150,7 @@ namespace patentdesign
                     ("Renewal Due Date:", renewalDueDateStr),
                     ("Next Renewal Date:", nextRenewalDateStr),
                     ("Payment RRR:", F(receipt?.rrr)),
+                    ("Renewal count:", F(receipt?.RenewalSequence)),
                     ("Renewal Filing Date:", F(model.DateCreated))
                 });
 

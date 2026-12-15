@@ -132,6 +132,10 @@ public class TrademarkRenewalCertificate(Filling model, string url,string applic
                         c.Item().Text("Next Renewal Date:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
                         c.Item().Text(nextRenewalDate.ToString("dd MMMM, yyyy")).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                     });
+                    table.Cell().ColumnSpan(2).Element(Block).Column(c => {
+                        c.Item().Text("Renewal Count:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                        c.Item().Text(patentdesign.Utils.RenewalHelper.GetRenewalSequence(model, applicationId)).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                    });
                 });
                 // Trademark Information Section
                 column.Item().Table(table =>

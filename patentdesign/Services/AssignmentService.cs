@@ -23,8 +23,12 @@ public class AssignmentService
     private string attachmentBaseUrl = "https://integration.iponigeria.com";
     private static IMongoCollection<FinanceHistory> _financeCollection;
 
-    public AssignmentService(IMongoDatabase db, IOptions<PatentDesignDBSettings> patentDesignDbSettings, PaymentUtils remitaPaymentUtils)
+    private readonly patentdesign.Services.PostRegistrationAuditService? _postRegistrationAudit;
+
+    public AssignmentService(IMongoDatabase db, IOptions<PatentDesignDBSettings> patentDesignDbSettings, PaymentUtils remitaPaymentUtils,
+        patentdesign.Services.PostRegistrationAuditService? postRegistrationAudit = null)
     {
+        _postRegistrationAudit = postRegistrationAudit;
         _remitaPaymentUtils = remitaPaymentUtils;
         var s = patentDesignDbSettings.Value;
         _performanceCollection = db.GetCollection<PerformanceMarker>("performance");
@@ -325,6 +329,10 @@ public class AssignmentService
             {
                 ReturnDocument = ReturnDocument.After
             });
+        if (updatedAck != null && _postRegistrationAudit != null)
+            await _postRegistrationAudit.RecordAsync(updatedAck,
+                updatedAck.ApplicationHistory?.FirstOrDefault(a => a.id == data.applicationId),
+                data.currentStatus, data.newStatus, data.reason);
         savePerformance(PerformanceType.Staff, FormApplicationTypes.Assignment, data.currentStatus, data.newStatus, 
             DateTime.UtcNow, data.userName, data.fileId, updatedAck.Type, updatedAck.PatentType, updatedAck.DesignType, updatedAck.TrademarkType);
 

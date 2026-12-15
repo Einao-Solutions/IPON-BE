@@ -99,6 +99,13 @@ namespace Tfunctions.pdfs
                             c.Item().Text("Fee Title:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
                             c.Item().Text(receipt.PaymentFor).FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
+                        if (!string.IsNullOrWhiteSpace(receipt.RenewalSequence))
+                        {
+                            table.Cell().ColumnSpan(2).Element(Block).Column(c => {
+                                c.Item().Text("Renewal Count:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                                c.Item().Text(receipt.RenewalSequence).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                            });
+                        }
                     });
 
                     // Applicant Information Section
