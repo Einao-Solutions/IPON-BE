@@ -94,7 +94,7 @@ namespace patentdesign
                     {
                         var date = model.FilingDate;
                         var paymentDateText = date.HasValue
-                            ? date.Value.ToString("dd MMMM, yyyy")
+                            ? patentdesign.Utils.AppTime.LagosDate(date.Value).ToString("dd MMMM, yyyy")
                             : "-";
                         table.ColumnsDefinition(columns =>
                         {
@@ -162,6 +162,10 @@ namespace patentdesign
                     // Trademark Information Section
                     column.Item().Table(table =>
                     {
+                        var specification = !string.IsNullOrWhiteSpace(model.AdditionalDescription) ? model.AdditionalDescription
+                            : !string.IsNullOrWhiteSpace(model.TrademarkSpecification) ? model.TrademarkSpecification
+                            : model.TrademarkClassDescription;
+
                         table.ColumnsDefinition(columns =>
                         {
                             columns.RelativeColumn();
@@ -222,9 +226,6 @@ namespace patentdesign
                         table.Cell().ColumnSpan(2).Element(Block).Column(c =>
                         {
                             c.Item().Text("Trademark Specification:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
-                            var specification = model.AdditionalDescription ??
-                                model.TrademarkSpecification
-                                ?? model?.TrademarkClassDescription;
                             c.Item().Text(specification).FontSize(12).FontFamily(Fonts.TimesNewRoman).Justify();
                         });
                     });

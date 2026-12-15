@@ -60,4 +60,54 @@ public class PaymentVerifierTests
         var r = await PaymentVerifier.VerifyAsync(Lookup("00", "123456789012", 500), "123456789012", 1000m);
         Assert.Equal(PaymentVerificationOutcome.NotPaid, r.Outcome);
     }
+
+    [Theory]
+    [InlineData("2026-05-14 08:41:11.0", "2026-05-14T07:41:11Z")]
+    [InlineData("2026-05-14 00:00:00.0", "2026-05-13T23:00:00Z")]
+    [InlineData("2026-05-14 23:59:59.0", "2026-05-14T22:59:59Z")]
+    [InlineData("2026-05-14T23:30:00Z", "2026-05-14T23:30:00Z")]
+    [InlineData("2026-05-15 00:30:00+01:00", "2026-05-14T23:30:00Z")]
+    [InlineData("14 May, 2026", "2026-05-14T00:00:00Z")]
+    public void PaymentDate_ParsesWithTheCorrectTimeZone(string input, string expected)
+    {
+        var expectedUtc = DateTime.Parse(expected, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal);
+
+        Assert.True(AppTime.TryParseToUtc(input, out var actual));
+        Assert.Equal(expectedUtc, actual);
+        Assert.Equal(DateTimeKind.Utc, actual.Kind);
+    }
+
+    [Theory]
+    [InlineData("2026-05-14T22:59:59Z", 2026, 5, 14)]
+    [InlineData("2026-05-14T23:00:00Z", 2026, 5, 15)]
+    [InlineData("2026-12-31T23:30:00Z", 2027, 1, 1)]
+    public void LagosDate_UsesNigeriaCalendarDay(string input, int year, int month, int day)
+    {
+        var utc = DateTime.Parse(input, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal);
+
+        Assert.Equal(new DateOnly(year, month, day), AppTime.LagosDate(utc));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not a date")]
+    public void PaymentDate_InvalidValuesAreRejected(string? input)
+    {
+        Assert.False(AppTime.TryParseToUtc(input, out _));
+    }
+
+    [Fact]
+    public void PaymentDate_MongoRoundTripPreservesInstantAndLagosDate()
+    {
+        var utc = AppTime.ParseToUtc("2026-05-15 00:30:00.0");
+        var bson = new MongoDB.Bson.BsonDateTime(utc);
+        var storedUtc = bson.ToUniversalTime();
+
+        Assert.Equal(new DateTime(2026, 5, 14, 23, 30, 0, DateTimeKind.Utc), storedUtc);
+        Assert.Equal(new DateOnly(2026, 5, 15), AppTime.LagosDate(storedUtc));
+        Assert.Equal(new DateOnly(2033, 5, 15), AppTime.LagosDate(storedUtc).AddYears(7));
+    }
 }

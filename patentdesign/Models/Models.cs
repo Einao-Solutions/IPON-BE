@@ -1400,6 +1400,7 @@ public record UpdateDataType
     public string? fieldToUpdate { get; set; }
     public string? newValue { get; set; }
     public FileTypes? FileType { get; set; }
+    [JsonConverter(typeof(patentdesign.Utils.IsoDateOnlyListJsonConverter))]
     public List<DateOnly?>? dates { get; set; }
 
     public string? date { get; set; }

@@ -94,7 +94,7 @@ namespace patentdesign.pdfs
                     ?? model.ApplicationHistory?.FirstOrDefault()?.ApplicationDate
                     ?? model.DateCreated;
                 column.Item()
-                    .Text($"In class {model.TrademarkClass ?? 0} under No.{model.RtmNumber ?? "N/A"}-{model.ApplicationHistory?.FirstOrDefault()?.CertificatePaymentId ?? "N/A"} as Of {date:MMMM dd, yyyy} in Respect of")
+                    .Text($"In class {model.TrademarkClass ?? 0} under No.{model.RtmNumber ?? "N/A"}-{model.ApplicationHistory?.FirstOrDefault()?.CertificatePaymentId ?? "N/A"} as Of {patentdesign.Utils.AppTime.LagosDate(date):MMMM dd, yyyy} in Respect of")
                     .FontFamily(Fonts.TimesNewRoman).AlignCenter();
 
                 column.Item().Height(9);

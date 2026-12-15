@@ -76,6 +76,8 @@ namespace patentdesign.Utils
     {
         public override DateOnly Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
+            if (reader.TokenType != JsonTokenType.String)
+                throw new JsonException("Date must be a string.");
             var s = reader.GetString();
             if (DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
                 return d;
@@ -86,5 +88,22 @@ namespace patentdesign.Utils
 
         public override void Write(Utf8JsonWriter writer, DateOnly value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00Z");
+    }
+
+    /// <summary>Applies the expiry-date converter to each nullable date in a status-update list.</summary>
+    public class IsoDateOnlyListJsonConverter : JsonConverter<List<DateOnly?>>
+    {
+        private static JsonSerializerOptions WithDateConverter(JsonSerializerOptions options)
+        {
+            var dateOptions = new JsonSerializerOptions(options);
+            dateOptions.Converters.Insert(0, new IsoDateOnlyJsonConverter());
+            return dateOptions;
+        }
+
+        public override List<DateOnly?>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            JsonSerializer.Deserialize<List<DateOnly?>>(ref reader, WithDateConverter(options));
+
+        public override void Write(Utf8JsonWriter writer, List<DateOnly?> value, JsonSerializerOptions options) =>
+            JsonSerializer.Serialize(writer, value, WithDateConverter(options));
     }
 }

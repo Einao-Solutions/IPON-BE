@@ -72,7 +72,7 @@ namespace patentdesign
                 // PAYMENT INFORMATION
                 TwoColumnSection(col, "PAYMENT INFORMATION", new[]
                 {
-                    ("Filing date:",      F(model.ApplicationHistory?.FirstOrDefault()?.ApplicationDate)),
+                    ("Filing date:",      model.ApplicationHistory?.FirstOrDefault() is { } filing ? patentdesign.Utils.AppTime.LagosDate(filing.ApplicationDate).ToString("dd MMMM, yyyy") : "N/A"),
                     ("Payment RRR:",      F(model.ApplicationHistory?.FirstOrDefault()?.PaymentId)),
                     ("File number:",      F(model.FileId)),
                     ("Fee title:",        F(model.ApplicationHistory?.FirstOrDefault()?.ApplicationType)),

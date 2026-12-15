@@ -151,6 +151,40 @@ namespace patentdesign.Tests.Services
             var nullJson = JsonSerializer.Serialize(new ApplicationInfo());
             Assert.Contains("\"expiryDate\":null", nullJson);
         }
+
+        [Fact]
+        public void UpdateStatus_AcceptsReturnedExpiryDatesAndDateOnlyValues()
+        {
+            var applicationJson = JsonSerializer.Serialize(new ApplicationInfo { ExpiryDate = new DateOnly(2038, 3, 10) });
+            using var application = JsonDocument.Parse(applicationJson);
+            var expiry = application.RootElement.GetProperty("expiryDate").GetRawText();
+            var payload = $"{{\"fileId\":\"file-1\",\"applicationId\":\"app-1\",\"dates\":[{expiry},null,\"2040-04-11\",\"2041-05-12T00:00:00.000Z\"]}}";
+
+            var data = JsonSerializer.Deserialize<UpdateDataType>(payload, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+            Assert.Equal("file-1", data.fileId);
+            Assert.Equal("app-1", data.applicationId);
+            Assert.Equal(new DateOnly?[] { new(2038, 3, 10), null, new(2040, 4, 11), new(2041, 5, 12) }, data.dates);
+        }
+
+        [Theory]
+        [InlineData("null")]
+        [InlineData("[]")]
+        public void UpdateStatus_AcceptsEmptyOrNullDates(string dates)
+        {
+            var data = JsonSerializer.Deserialize<UpdateDataType>($"{{\"dates\":{dates}}}")!;
+            if (dates == "null") Assert.Null(data.dates);
+            else Assert.Empty(data.dates!);
+        }
+
+        [Theory]
+        [InlineData("\"invalid\"")]
+        [InlineData("\"2038-02-30\"")]
+        [InlineData("42")]
+        public void UpdateStatus_RejectsInvalidExpiryDates(string date)
+        {
+            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<UpdateDataType>($"{{\"dates\":[{date}]}}"));
+        }
     }
 }
 

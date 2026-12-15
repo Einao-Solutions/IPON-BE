@@ -71,4 +71,19 @@ public class RemitaRrrGenerationTests
         using var cts = new CancellationTokenSource(100);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Generate(Create(h), cts.Token));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PaymentLookup_PreservesProviderTimestamp(bool byOrderId)
+    {
+        var h = new Handler(_ => Task.FromResult(Ok("{\"paymentDate\":\"2026-05-14 08:41:11.0\",\"status\":\"00\"}")));
+        var client = Create(h);
+
+        var response = byOrderId ? await client.GetDetailsByOrderId("order") : await client.GetDetailsByRRR("123456789012");
+
+        Assert.NotNull(response);
+        Assert.Equal("2026-05-14 08:41:11.0", response.paymentDate);
+        Assert.Equal(new DateTime(2026, 5, 14, 7, 41, 11, DateTimeKind.Utc), AppTime.ParseToUtc(response.paymentDate));
+    }
 }

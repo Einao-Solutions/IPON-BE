@@ -93,7 +93,7 @@ namespace Tfunctions.pdfs
                     row.RelativeItem().Element(Box).Column(c2 =>
                     {
                         c2.Item().Text("Filing date:").FontFamily(Fonts.TimesNewRoman).FontSize(10).Bold();
-                        WriteText(c2.Item(), F(history?.ApplicationDate ?? model.FilingDate ?? model.DateCreated));
+                        WriteText(c2.Item(), patentdesign.Utils.AppTime.LagosDate(history?.ApplicationDate ?? model.FilingDate ?? model.DateCreated).ToString("dd MMMM, yyyy"));
                     });
 
                     row.RelativeItem().Element(Box).Column(c2 =>
