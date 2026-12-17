@@ -147,6 +147,10 @@ designs. Representative endpoints (see Swagger for the complete list):
 strings or ISO date-time strings, including the values returned in application history.
 These are calendar dates, not payment timestamps.
 
+Clerical update creation atomically appends to `ApplicationHistory` and `ClericalUpdates`,
+treating legacy null or missing arrays as empty without replacing existing entries.
+This uses MongoDB update pipelines and requires MongoDB 4.2 or later.
+
 | Area | Endpoints |
 | --- | --- |
 | CRUD | `POST api/files`, `GET api/files/{id}`, `DELETE api/files/{id}`, `POST createNew`, `POST BulkAdd`, `POST summary`, `POST GetListOfIds` |

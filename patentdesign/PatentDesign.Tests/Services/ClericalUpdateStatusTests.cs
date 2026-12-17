@@ -4,6 +4,7 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
 using Moq;
+using patentdesign.Dtos.Request;
 using patentdesign.Enums;
 using patentdesign.Models;
 using patentdesign.Services;
@@ -148,4 +149,143 @@ public class ClericalUpdateStatusTests
             return cursor.Object;
         }
     }
+}
+
+[Trait("Category", "Integration")]
+public class ClericalUpdateCreationMongoTests : IDisposable
+{
+    private readonly MongoClient _client = new("mongodb://localhost:27017/?serverSelectionTimeoutMS=3000");
+    private readonly string _databaseName = "pd_clerical_creation_it_" + Guid.NewGuid().ToString("N");
+    private readonly IMongoDatabase _database;
+    private readonly FilesServices _service;
+
+    public ClericalUpdateCreationMongoTests()
+    {
+        _database = _client.GetDatabase(_databaseName);
+        var settings = Options.Create(new PatentDesignDBSettings
+        {
+            FilesCollectionName = "files", CountersCollectionName = "counters",
+            FinanceCollectionName = "finance", OppositionCollectionName = "oppositions",
+            TicketCollectionName = "tickets", AttachmentCollectionName = "attachments"
+        });
+        var remita = new FakeRemita();
+        var payments = new PaymentService(_database, settings, remita, NullLogger<PaymentService>.Instance);
+        _service = new FilesServices(_database, settings, remita, NullLogger<FilesServices>.Instance,
+            payments, null!, null!);
+    }
+
+    public static IEnumerable<object[]> ArrayStates()
+    {
+        foreach (var type in new[] { FileTypes.TradeMark, FileTypes.Patent, FileTypes.Design })
+        for (var history = 0; history < 4; history++)
+        for (var clerical = 0; clerical < 4; clerical++)
+            yield return new object[] { type, history, clerical };
+    }
+
+    [Theory]
+    [MemberData(nameof(ArrayStates))]
+    public async Task Creation_HandlesMissingNullEmptyAndPopulatedArrays(
+        FileTypes type, int historyState, int clericalState)
+    {
+        await Seed(type, historyState, clericalState);
+        var before = await Document();
+
+        var id = await _service.ClericalUpdate(Request());
+
+        Assert.True(Guid.TryParse(id, out _));
+        var after = await Document();
+        var history = after[nameof(Filling.ApplicationHistory)].AsBsonArray;
+        var clerical = after[nameof(Filling.ClericalUpdates)].AsBsonArray;
+        Assert.Equal(historyState == 3 ? 2 : 1, history.Count);
+        Assert.Equal(clericalState == 3 ? 2 : 1, clerical.Count);
+        if (historyState == 3)
+            Assert.Equal(before[nameof(Filling.ApplicationHistory)][0], history[0]);
+        if (clericalState == 3)
+            Assert.Equal(before[nameof(Filling.ClericalUpdates)][0], clerical[0]);
+        var application = BsonSerializer.Deserialize<ApplicationInfo>(history.Last().AsBsonDocument);
+        var record = BsonSerializer.Deserialize<ClericalUpdate>(clerical.Last().AsBsonDocument);
+        Assert.Equal(id, application.id);
+        Assert.Equal(id, record.Id);
+        Assert.Equal(FormApplicationTypes.ClericalUpdate, application.ApplicationType);
+        Assert.Equal(ApplicationStatuses.AwaitingPayment, application.CurrentStatus);
+        Assert.Equal("$FileId", Assert.Single(application.StatusHistory).User);
+        Assert.Equal("$ApplicationHistory", Assert.Single(record.NewApplicantNames!));
+        Assert.False(record.IsAmendment);
+        Assert.Equal(before[nameof(Filling.FileStatus)], after[nameof(Filling.FileStatus)]);
+        Assert.Equal(before[nameof(Filling.applicants)], after[nameof(Filling.applicants)]);
+    }
+
+    [Theory]
+    [InlineData(ApplicationStatuses.Publication)]
+    [InlineData(ApplicationStatuses.AwaitingCertification)]
+    public async Task Creation_PreservesAmendmentClassificationAndPaidIdempotency(ApplicationStatuses status)
+    {
+        await Seed(FileTypes.TradeMark, 1, 1, status);
+        var request = Request();
+        request.PaymentRRR = "123456789012";
+
+        var id = await _service.ClericalUpdate(request);
+        Assert.True(Guid.TryParse(id, out _));
+        Assert.Equal(id, await _service.ClericalUpdate(request));
+
+        var after = await Document();
+        var application = BsonSerializer.Deserialize<ApplicationInfo>(Assert.Single(after[nameof(Filling.ApplicationHistory)].AsBsonArray).AsBsonDocument);
+        var record = BsonSerializer.Deserialize<ClericalUpdate>(Assert.Single(after[nameof(Filling.ClericalUpdates)].AsBsonArray).AsBsonDocument);
+        Assert.Equal(FormApplicationTypes.Amendment, application.ApplicationType);
+        Assert.Equal(id, application.id);
+        Assert.Equal(id, record.Id);
+        Assert.True(record.IsAmendment);
+        Assert.Equal(status, (await _database.GetCollection<Filling>("files").Find(f => f.FileId == "file-1").SingleAsync()).FileStatus);
+    }
+
+    [Fact]
+    public async Task ConcurrentFreeUpdates_PreserveBothRecordsAndHistories()
+    {
+        await Seed(FileTypes.TradeMark, 1, 1);
+
+        var ids = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => _service.ClericalUpdate(Request())));
+
+        Assert.All(ids, id => Assert.True(Guid.TryParse(id, out _)));
+        Assert.Equal(8, ids.Distinct().Count());
+        var file = await _database.GetCollection<Filling>("files").Find(f => f.FileId == "file-1").SingleAsync();
+        Assert.Equal(ids.OrderBy(id => id), file.ApplicationHistory!.Select(a => a.id).OrderBy(id => id));
+        Assert.Equal(ids.OrderBy(id => id), file.ClericalUpdates!.Select(c => c.Id).OrderBy(id => id));
+    }
+
+    private static ClericalUpdateDto Request() => new()
+    {
+        FileId = "file-1", UserId = "user-1", PaymentRRR = "Free",
+        UpdateType = ClericalUpdateTypes.ApplicantName, ApplicantName = "$ApplicationHistory"
+    };
+
+    private async Task Seed(FileTypes type, int historyState, int clericalState,
+        ApplicationStatuses status = ApplicationStatuses.Approved)
+    {
+        await _database.GetCollection<AppUser>("appUsers").InsertOneAsync(new AppUser { Id = "user-1", Name = "$FileId" });
+        var document = new Filling
+        {
+            Id = "file-document-1", FileId = "file-1", Type = type, FileStatus = status,
+            applicants = [new ApplicantInfo { Name = "Original name" }],
+            ApplicationHistory = [new ApplicationInfo { id = "original-1" }],
+            ClericalUpdates = [new ClericalUpdate { Id = "previous-1", PaymentRRR = "previous" }]
+        }.ToBsonDocument();
+        SetArrayState(document, nameof(Filling.ApplicationHistory), historyState);
+        SetArrayState(document, nameof(Filling.ClericalUpdates), clericalState);
+        await _database.GetCollection<BsonDocument>("files").InsertOneAsync(document);
+    }
+
+    private static void SetArrayState(BsonDocument document, string field, int state)
+    {
+        switch (state)
+        {
+            case 0: document.Remove(field); break;
+            case 1: document[field] = BsonNull.Value; break;
+            case 2: document[field] = new BsonArray(); break;
+        }
+    }
+
+    private Task<BsonDocument> Document() => _database.GetCollection<BsonDocument>("files")
+        .Find(new BsonDocument("_id", "file-document-1")).SingleAsync();
+
+    public void Dispose() => _client.DropDatabase(_databaseName);
 }

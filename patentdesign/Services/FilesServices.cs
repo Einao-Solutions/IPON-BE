@@ -10470,9 +10470,23 @@ case FormApplicationTypes.Merger:
             var clerical = await CreateClericalUpdateRecord(file, updateData, appHistoryId);
             clerical.IsAmendment = isAmendment;
 
-            var update = Builders<Filling>.Update
-                .Push(f => f.ApplicationHistory, appHistory)
-                .Push(f => f.ClericalUpdates, clerical);
+            // Legacy records can store these arrays as null; append against the current document atomically.
+            var update = Builders<Filling>.Update.Pipeline(new BsonDocument[]
+            {
+                new("$set", new BsonDocument
+                {
+                    { nameof(Filling.ApplicationHistory), new BsonDocument("$concatArrays", new BsonArray
+                        {
+                            new BsonDocument("$ifNull", new BsonArray { "$ApplicationHistory", new BsonArray() }),
+                            new BsonDocument("$literal", new BsonArray { appHistory.ToBsonDocument() })
+                        }) },
+                    { nameof(Filling.ClericalUpdates), new BsonDocument("$concatArrays", new BsonArray
+                        {
+                            new BsonDocument("$ifNull", new BsonArray { "$ClericalUpdates", new BsonArray() }),
+                            new BsonDocument("$literal", new BsonArray { clerical.ToBsonDocument() })
+                        }) }
+                })
+            });
 
             var result = await _fillingCollection.UpdateOneAsync(
                 f => f.Id == file.Id,
