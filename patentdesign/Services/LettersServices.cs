@@ -2116,21 +2116,7 @@ public class LettersServices
     }
 
     private static string GetRenewalSequence(Filling file, string applicationId)
-    {
-        var renewals = file.ApplicationHistory?
-            .Where(a => a.ApplicationType == FormApplicationTypes.LicenseRenewal)
-            .OrderBy(a => a.ApplicationDate)
-            .ToList();
-        var index = renewals?.FindIndex(a => a.id == applicationId) ?? -1;
-        if (index < 0)
-            return "N/A";
-
-        var number = index + 1;
-        var suffix = (number % 100) is 11 or 12 or 13
-            ? "th"
-            : (number % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
-        return $"{number}{suffix} Renewal";
-    }
+        => patentdesign.Utils.RenewalHelper.GetRenewalSequence(file, applicationId);
 
     public async Task<Dictionary<string, object>> RenewalAcknowledgment(Filling file, string applicationId, DateTime paydate)
     {
@@ -2211,7 +2197,8 @@ public class LettersServices
             PaymentFor = fileData.Type == FileTypes.Patent ? "Patent Renewal" : "Trademark Renewal",
             payType = PaymentTypes.Update,
             FileId = fileData.FileId,
-            Date = paymentResponse?.paymentDate ?? "-"
+            Date = paymentResponse?.paymentDate ?? "-",
+            RenewalSequence = GetRenewalSequence(fileData, applicationId)
         };
         var date = app.StatusHistory.FirstOrDefault(h => h.afterStatus == ApplicationStatuses.AutoApproved)?.Date ?? DateTime.UtcNow;
         var historyEntry = fileData.ApplicationHistory.FirstOrDefault(a => a.id == applicationId);

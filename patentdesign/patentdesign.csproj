@@ -41,6 +41,7 @@
   <ItemGroup>
     <Folder Include="Models\IPONigeria\" />
     <Folder Include="patentdesign\Templates\" />
+    <Folder Include="tools\" />
   </ItemGroup>
 
 	<ItemGroup>

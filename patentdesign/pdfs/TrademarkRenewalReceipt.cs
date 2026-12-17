@@ -90,6 +90,10 @@ public class TrademarkRenewalReceipt(Filling model, string appId) : IDocument
                             c.Item().Text("Fee Code:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
                             c.Item().Text("CLD0012").FontSize(12).FontFamily(Fonts.TimesNewRoman);
                         });
+                        table.Cell().ColumnSpan(2).Element(Block).Column(c => {
+                            c.Item().Text("Renewal Count:").FontSize(10).FontFamily(Fonts.TimesNewRoman).SemiBold();
+                            c.Item().Text(patentdesign.Utils.RenewalHelper.GetRenewalSequence(model, appId)).FontSize(12).FontFamily(Fonts.TimesNewRoman);
+                        });
                     });
                     // Applicant Information Section
                     column.Item().Table(table =>

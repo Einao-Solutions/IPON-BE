@@ -276,6 +276,8 @@ builder.Services.AddScoped<LettersServices>();
 builder.Services.AddScoped<TicketServices>();
 builder.Services.AddScoped<UsersService>();
 builder.Services.AddScoped<RoleManagementService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<PostRegistrationAuditService>();
 builder.Services.AddScoped<UserAccountService>();
 builder.Services.AddScoped<FinanceService>();
 builder.Services.AddScoped<AssignmentService>();

@@ -74,8 +74,10 @@ public class FilesServices
     //private string attachmentBaseUrl = "https://localhost:5044"; 
 
     public FilesServices(IMongoDatabase db, IOptions<PatentDesignDBSettings> patentDesignDbSettings, PaymentUtils remitaPaymentUtils, ILogger<FilesServices> log, PaymentService paymentService,
-    PublicationServices publicationServices, NotificationServices notificationServices, Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Hosting.IHostEnvironment? hostEnvironment = null)
+    PublicationServices publicationServices, NotificationServices notificationServices, Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Hosting.IHostEnvironment? hostEnvironment = null,
+    PostRegistrationAuditService? postRegistrationAudit = null)
     {
+        _postRegistrationAudit = postRegistrationAudit;
         _configuration = configuration;
         _hostEnvironment = hostEnvironment;
         var s = patentDesignDbSettings.Value;
@@ -104,6 +106,14 @@ public class FilesServices
 
     private readonly Microsoft.Extensions.Configuration.IConfiguration? _configuration;
     private readonly Microsoft.Extensions.Hosting.IHostEnvironment? _hostEnvironment;
+    private readonly PostRegistrationAuditService? _postRegistrationAudit;
+
+    private static bool WriteSucceeded(UpdateResult? result) => result is { IsAcknowledged: true, MatchedCount: > 0 };
+    private static bool WriteSucceeded(ReplaceOneResult? result) => result is { IsAcknowledged: true, MatchedCount: > 0 };
+
+    private Task RecordPostRegistrationAsync(Filling? file, ApplicationInfo? application, ApplicationStatuses? previousStatus,
+        ApplicationStatuses? newStatus, string? comment = null, string? action = null) =>
+        _postRegistrationAudit?.RecordAsync(file, application, previousStatus, newStatus, comment, action) ?? Task.CompletedTask;
 
     // Test-only switch read from server configuration. Honoured only in Development/Test; nothing in a request can enable it.
     private bool IsAvailabilitySearchSimulationEnabled()
@@ -1786,6 +1796,10 @@ case FormApplicationTypes.Merger:
             }
 
             await SyncCertificationStatusAsync(data, result, newStatusHistory);
+
+            await RecordPostRegistrationAsync(result,
+                result.ApplicationHistory?.FirstOrDefault(a => a.id == data.applicationId),
+                data.beforeStatus, data.AfterStatus, data.message);
 
             SavePerformance(perf);
             _log.LogInformation("UpdateApplicationStatus completed for FileId {FileId}, AppId {AppId}, NewStatus {Status}",
@@ -7696,6 +7710,7 @@ case FormApplicationTypes.Merger:
             // Update Application Status
             var app = file.ApplicationHistory?.FirstOrDefault(p => p.id == recordalApp.appId);
             if (app == null) return false;
+            var previousStatus = app.CurrentStatus;
             app.CurrentStatus = ApplicationStatuses.Approved;
 
             //Signature for Certificate
@@ -7714,10 +7729,12 @@ case FormApplicationTypes.Merger:
                 .Set(f => f.ApplicationHistory, file.ApplicationHistory)
                 .Set(f => f.RegisteredUsers, file.RegisteredUsers);
 
-            await _fillingCollection.UpdateOneAsync(
+            var writeResult = await _fillingCollection.UpdateOneAsync(
                 Builders<Filling>.Filter.Eq(f => f.Id, file.Id),
                 update
             );
+            if (WriteSucceeded(writeResult))
+                await RecordPostRegistrationAsync(file, app, previousStatus, ApplicationStatuses.Approved, recordalApp.reason);
             var perform = new PerformanceDto
             {
                 AfterStatus = ApplicationStatuses.Approved,
@@ -8053,6 +8070,7 @@ case FormApplicationTypes.Merger:
             var app = file.ApplicationHistory?.FirstOrDefault(p => p.id == recordalApp.appId);
             if (app == null) return false;
 
+            var previousStatus = app.CurrentStatus;
             app.CurrentStatus = ApplicationStatuses.Approved;
 
             //Signature for Certificate
@@ -8074,10 +8092,12 @@ case FormApplicationTypes.Merger:
                 .Set(f => f.ApplicationHistory, file.ApplicationHistory)
                 .Set(f => f.applicants, file.applicants);
 
-            await _fillingCollection.UpdateOneAsync(
+            var writeResult = await _fillingCollection.UpdateOneAsync(
                 Builders<Filling>.Filter.Eq(f => f.Id, file.Id),
                 update
             );
+            if (WriteSucceeded(writeResult))
+                await RecordPostRegistrationAsync(file, app, previousStatus, ApplicationStatuses.Approved, recordalApp.reason);
             var perform = new PerformanceDto
             {
                 AfterStatus = ApplicationStatuses.Approved,
@@ -8642,6 +8662,7 @@ case FormApplicationTypes.Merger:
             // Update Application Status
             var app = file.ApplicationHistory?.FirstOrDefault(p => p.id == recordalApp.appId);
             if (app == null) return false;
+            var previousStatus = app.CurrentStatus;
             app.CurrentStatus = ApplicationStatuses.Approved;
 
             //Signature for Certificate
@@ -8689,10 +8710,12 @@ case FormApplicationTypes.Merger:
                     Builders<Filling>.Update.Set(f => f.TrademarkClassDescription, file.TrademarkClassDescription)
                 );
             }
-            await _fillingCollection.UpdateOneAsync(
+            var writeResult = await _fillingCollection.UpdateOneAsync(
                 Builders<Filling>.Filter.Eq(f => f.Id, file.Id),
                 update
             );
+            if (WriteSucceeded(writeResult))
+                await RecordPostRegistrationAsync(file, app, previousStatus, ApplicationStatuses.Approved, recordalApp.reason);
             var perform = new PerformanceDto
             {
                 AfterStatus = ApplicationStatuses.Approved,
@@ -8755,6 +8778,7 @@ case FormApplicationTypes.Merger:
                 clerical.IsApproved = false;
             }
 
+            var previousStatus = app.CurrentStatus;
             app.CurrentStatus = ApplicationStatuses.Rejected;
 
             var updates = new List<UpdateDefinition<Filling>>
@@ -8770,10 +8794,12 @@ case FormApplicationTypes.Merger:
 
             var update = Builders<Filling>.Update.Combine(updates);
 
-            await _fillingCollection.UpdateOneAsync(
+            var writeResult = await _fillingCollection.UpdateOneAsync(
                 Builders<Filling>.Filter.Eq(f => f.Id, file.Id),
                 update
             );
+            if (WriteSucceeded(writeResult))
+                await RecordPostRegistrationAsync(file, app, previousStatus, ApplicationStatuses.Rejected, recordalApp.reason);
             var perform = new PerformanceDto
             {
                 AfterStatus = ApplicationStatuses.Approved,
@@ -10170,6 +10196,7 @@ case FormApplicationTypes.Merger:
 
             var app = file.ApplicationHistory?.FirstOrDefault(p => p.id == recordalApp.appId);
             if (app == null) return false;
+            var previousStatus = app.CurrentStatus;
             app.CurrentStatus = ApplicationStatuses.Approved;
 
             //Signature for Certificate
@@ -10196,10 +10223,12 @@ case FormApplicationTypes.Merger:
                 .Set(f => f.Assignees, file.Assignees)
                 .Set(f => f.applicants, file.applicants);
 
-            await _fillingCollection.UpdateOneAsync(
+            var writeResult = await _fillingCollection.UpdateOneAsync(
                 Builders<Filling>.Filter.Eq(f => f.Id, file.Id),
                 update
             );
+            if (WriteSucceeded(writeResult))
+                await RecordPostRegistrationAsync(file, app, previousStatus, ApplicationStatuses.Approved, recordalApp.reason);
 
             var perform = new PerformanceDto
             {
@@ -12467,6 +12496,7 @@ case FormApplicationTypes.Merger:
         }
 
         // Update in-memory state for audit
+        var previousStatus = app.CurrentStatus;
         app.CurrentStatus = ApplicationStatuses.Approved;
         clerical.IsApproved = true;
         clerical.DateTreated = DateTime.UtcNow;
@@ -12584,6 +12614,8 @@ case FormApplicationTypes.Merger:
         var result = await _fillingCollection.UpdateOneAsync(filter, combinedUpdate);
 
         Console.WriteLine($"Amendment ({clerical.UpdateType}) approved and applied for {dto.fileId}. ModifiedCount: {result.ModifiedCount}");
+        if (WriteSucceeded(result))
+            await RecordPostRegistrationAsync(file, app, previousStatus, ApplicationStatuses.Approved, dto.reason);
 
         var performance = new PerformanceDto
         {
@@ -12844,7 +12876,9 @@ case FormApplicationTypes.Merger:
         }
 
         // Save changes
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, assignmentApp, beforeStatus, assignmentApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -13108,7 +13142,9 @@ case FormApplicationTypes.Merger:
         }
 
         // Save changes
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, licenseApp, beforeStatus, licenseApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -13369,7 +13405,9 @@ case FormApplicationTypes.Merger:
         }
 
         // Save changes
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, mortgageApp, beforeStatus, mortgageApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -13625,7 +13663,9 @@ case FormApplicationTypes.Merger:
             file.applicants = new List<ApplicantInfo> { newMergedParty };
         }
         // Save changes
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, mergerApp, beforeStatus, mergerApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -13818,7 +13858,9 @@ case FormApplicationTypes.Merger:
         }
 
         // Save changes
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, ctcApp, beforeStatus, ctcApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -14711,7 +14753,9 @@ case FormApplicationTypes.Merger:
             ApplyAmendmentChanges(file, amendmentRecord);
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, amendmentApp, beforeStatus, amendmentApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -14973,7 +15017,9 @@ case FormApplicationTypes.Merger:
             file.applicants = new List<ApplicantInfo> { newLicensee };
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var licenseWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(licenseWrite))
+            await RecordPostRegistrationAsync(file, licenseApp, beforeStatus, licenseApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -15252,7 +15298,9 @@ case FormApplicationTypes.Merger:
             }
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var mortgageWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(mortgageWrite))
+            await RecordPostRegistrationAsync(file, mortgageApp, beforeStatus, mortgageApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -15556,7 +15604,9 @@ case FormApplicationTypes.Merger:
             };
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var assignmentWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(assignmentWrite))
+            await RecordPostRegistrationAsync(file, assignmentApp, beforeStatus, assignmentApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -16215,7 +16265,9 @@ case FormApplicationTypes.Merger:
             ApplyDesignAmendmentChanges(file, amendmentRecord);
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, amendmentApp, beforeStatus, amendmentApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -16315,7 +16367,9 @@ case FormApplicationTypes.Merger:
             }
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, mergerApp, beforeStatus, mergerApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -16379,7 +16433,9 @@ case FormApplicationTypes.Merger:
             recordal.Reason = reason;
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, ctcApp, beforeStatus, ctcApp.CurrentStatus, reason);
 
         var performance = new PerformanceDto
         {
@@ -16571,7 +16627,9 @@ case FormApplicationTypes.Merger:
             recordal.Reason = reason;
         }
 
-        await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        var postRegWrite = await _fillingCollection.ReplaceOneAsync(x => x.Id == file.Id, file);
+        if (WriteSucceeded(postRegWrite))
+            await RecordPostRegistrationAsync(file, ctcApp, beforeStatus, ctcApp.CurrentStatus, reason);
 
         if (user != null)
         {
